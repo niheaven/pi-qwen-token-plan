@@ -77,7 +77,7 @@ See [docs/tools.md](docs/tools.md) for the support matrix, parameters and defaul
 | `/qwen-cache [5m\|1h]` | Set the qwen4 prompt-cache TTL     |
 | `/qwen-tokens`         | Context estimate and last response |
 
-`/qwen-quota` and `/qwen-tokens` both open a panel sized to their content: the quota report as one row per window or seat, the token report as a context bar plus the last response's input, cached, output and thinking counts in a right-aligned column. Quota sources, windows and the footer format are described in [docs/quota.md](docs/quota.md). Quota is read from the Bailian console, so it needs a console token or an AK/SK pair; the `sk-sp-...` inference key cannot query quota.
+`/qwen-quota` and `/qwen-tokens` both open a panel sized to their content: the quota report as one row per window or seat, the token report as a context bar plus the last response's input, cached, output and thinking counts in a right-aligned column. The context row follows the selected model's window and the usage rows the model that last answered, so switching models mid-session names both instead of blending them. Quota sources, windows and the footer format are described in [docs/quota.md](docs/quota.md). Quota is read from the Bailian console, so it needs a console token or an AK/SK pair; the `sk-sp-...` inference key cannot query quota.
 
 ## Settings
 
