@@ -35,6 +35,8 @@ x-anthropic-billing-header: cc_entrypoint=cli;
 
 ## Local tools
 
+The decision model is a classifier, not a tool: pi reaches it through `models.classify` in codemode, so nothing here wraps it.
+
 ### `web_fetch`
 
 pi has no built-in `web_fetch`. The extension bridges the hosted `web_extractor` through a minimal non-streaming Responses request that declares `web_search` + `web_extractor` together, because the extractor is rejected on its own.

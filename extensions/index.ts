@@ -1,7 +1,10 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { RefreshModelsContext } from "@earendil-works/pi-ai";
-import { getBuiltinModels } from "@earendil-works/pi-ai/providers/all";
+import {
+    builtinProviders,
+    getBuiltinModels,
+} from "@earendil-works/pi-ai/providers/all";
 import type {
     ExtensionAPI,
     ExtensionContext,
@@ -24,7 +27,9 @@ import { asNumber, asObject, asString, type JsonValue } from "../src/json.ts";
 import { dashScopeRoot, qwenImagesApi, setMediaRoot } from "../src/media.ts";
 import {
     type BuiltinMetadata,
+    buildDecisionModel,
     buildModels,
+    DECISION_MODEL_ID,
     fetchModelIds,
 } from "../src/models.ts";
 import {
@@ -106,7 +111,10 @@ function restoredModels(
             id !== undefined &&
             (owner === undefined || owner === provider) &&
             api !== undefined &&
-            (type === undefined || type === "chat" || type === "image")
+            (type === undefined ||
+                type === "chat" ||
+                type === "image" ||
+                type === "classifier")
         );
     });
     return valid ? (models as ProviderModelConfig[]) : [];
@@ -154,6 +162,15 @@ export default async function register(pi: ExtensionAPI): Promise<void> {
         persisted: boolean;
         baseUrl: string;
     };
+    // pi ships the System One classifier inside its own providers; borrowing it
+    // keeps the wire official instead of reimplementing it.
+    const systemOneClassify = builtinProviders().find(
+        (provider) => provider.id === "typesafe",
+    )?.classify;
+    const systemOne = systemOneClassify
+        ? { "typesafe-system-one": { classify: systemOneClassify } }
+        : undefined;
+
     const catalog = builtinCatalog();
     const initial = new Map<string, Endpoints>();
     const states = new Map<string, CatalogState>();
@@ -191,11 +208,21 @@ export default async function register(pi: ExtensionAPI): Promise<void> {
         const seeded = authorized
             ? readStoredCatalog(provider.id)
             : { models: [], at: 0 };
+        // The decision model is absent from GET /models, so a catalog restored
+        // from an older snapshot needs it appended here.
+        const appendedDecision = !seeded.models.some(
+            (model) => model.id === DECISION_MODEL_ID,
+        );
+        if (appendedDecision)
+            seeded.models.push(
+                buildDecisionModel(endpoints.openai) as ProviderModelConfig,
+            );
         const state: CatalogState = {
             models: seeded.models,
             at: seeded.at,
-            // A catalog seeded from the store is already persisted; a bootstrapped one is not.
-            persisted: seeded.models.length > 0,
+            // A catalog seeded from the store is already persisted; a bootstrapped
+            // one, or one that just gained the classifier, is not.
+            persisted: seeded.models.length > 0 && !appendedDecision,
             baseUrl: endpoints.openai,
         };
         states.set(provider.id, state);
@@ -207,11 +234,9 @@ export default async function register(pi: ExtensionAPI): Promise<void> {
                 baseUrl: endpoints.openai,
                 apiKey: bootstrapKey,
             });
-            state.models = buildModels(
-                ids,
-                endpoints.openai,
-                catalog,
-            ) as ProviderModelConfig[];
+            state.models = buildModels(ids, endpoints.openai, catalog, {
+                decision: true,
+            }) as ProviderModelConfig[];
             state.at = Date.now();
         } catch {
             // Keep an empty catalog; the next refresh can retry.
@@ -321,11 +346,9 @@ export default async function register(pi: ExtensionAPI): Promise<void> {
                 apiKey,
                 signal: context.signal,
             });
-            state.models = buildModels(
-                ids,
-                active.openai,
-                catalog,
-            ) as ProviderModelConfig[];
+            state.models = buildModels(ids, active.openai, catalog, {
+                decision: true,
+            }) as ProviderModelConfig[];
             state.at = Date.now();
             state.persisted = await persistCatalog(id, context);
             return state.models;
@@ -353,6 +376,7 @@ export default async function register(pi: ExtensionAPI): Promise<void> {
             streamSimple: (model, context, options) =>
                 responsesApi.streamSimple(model, context, options),
             images: { "qwen-images": qwenImagesApi },
+            classifiers: systemOne,
             refreshModels: (context) => refreshCatalog(provider.id, context),
         });
     }

@@ -18,7 +18,7 @@ The Anthropic-compatible sibling is the same host with `/compatible-mode/v1` rep
 
 ## Plan coverage
 
-The extension does not hardcode a plan. Which ids exist is decided by `GET /compatible-mode/v1/models`, and the answer differs per subscription: the personal plan carries the decision model and the individual key set, while the team plan adds `kimi-k2.*`, `glm-5`/`glm-5.1`, `MiniMax-M2.5` and the `happyhorse` video family. Routing rules below are written for the union, so any of them resolves correctly whatever the catalog contains.
+The extension does not hardcode a plan. Which ids exist is decided by `GET /compatible-mode/v1/models`, and the answer differs per subscription: the personal plan carries the individual key set, while the team plan adds `kimi-k2.*`, `glm-5`/`glm-5.1`, `MiniMax-M2.5` and the `happyhorse` video family. Routing rules below are written for the union, so any of them resolves correctly whatever the catalog contains.
 
 ## Wire routing
 
@@ -65,6 +65,16 @@ pi's levels are mapped per model family. A `null` value means "not offered"; `of
 - **always thinks**: `reasoning.effort: "none"` fails with `The value of the enable_thinking parameter is restricted to True`
 
 Its `off` level is therefore `null`, so pi never sends `none`, and reasoning cannot be disabled on that model.
+
+## Decision model
+
+`decision-model` is a **classifier**, not a chat model. It is served by `POST /compatible-mode/v1/systemone`, takes `state`, optional images and typed `questions`, and returns `choice` / `score` / `noul` answers with probabilities and confidence; no chat text is generated. The plan does not list it in `GET /models`, so the extension appends it to all four provider catalogs itself.
+
+pi already implements this wire: `/providers/all` exposes `builtinProviders()`, and its `typesafe` entry carries a working `classify`. The extension borrows that function instead of reimplementing the protocol, because `@earendil-works/pi-ai/api/*` is not aliased for extensions and `/compat` does not re-export it.
+
+Qwen also accepts TypeSafe's `assets` envelope, though its own `images: [{ url }]` works as well, so the classifier sets `compat: { imageInput: "assets", sendImageOptInHeader: false }`. Only PNG and JPEG are accepted; a bare data-URL list is rejected before the request is sent.
+
+Nothing wraps the classifier in a tool. pi exposes it to the model through codemode - `models.classify(model, context, { signal })`, with `models.getAvailableOfType("classifier")` and `models.getModelOfType("classifier", provider, id)` to find it - so a local wrapper would only duplicate that. Classifier models are not selectable as chat models, so they do not appear in `--list-models`; image models remain `type: "image"`, and speech models have no pi model type and stay exposed as tools.
 
 ## Catalog
 

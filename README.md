@@ -59,6 +59,8 @@ See [docs/models.md](docs/models.md) for routing rules, thinking levels, the `au
 
 ## Tools
 
+`decision-model` is a classifier, reachable from codemode as `models.classify`.
+
 Local tools: `web_fetch`, `qwen_json`, `qwen_vision_describe`, `qwen_image_generate`, `qwen_video_generate`, `qwen_text_to_speech`, `qwen_speech_to_text`.
 
 Provider-hosted tools (`web_search`, `web_extractor`, `code_interpreter`, `web_search_image`, `image_search`) are declared per model family and run server-side.
@@ -99,7 +101,6 @@ Quota sources, windows and the footer format are described in [docs/quota.md](do
 ## Limitations
 
 - Realtime voice (`qwen-audio-3.0-realtime-plus`) is not integrated; it needs a long-lived WebSocket plus microphone and speaker access.
-- The decision model (`decision-model-preview`) is offered on the personal plan only and is not integrated.
 - Video editing models are not exposed as tools.
 - Prefix continuation (`partial: true`) is a Chat Completions feature; none of the wires this provider uses accept it.
 - Manual prompt-cache breakpoints are not used; qwen4 relies on automatic breakpoints.

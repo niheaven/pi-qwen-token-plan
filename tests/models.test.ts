@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildModels, isResponsesModel } from "../src/models.ts";
+import {
+    buildDecisionModel,
+    buildModels,
+    isResponsesModel,
+} from "../src/models.ts";
 
 test("responses capability follows the family, not the catalog size", () => {
     assert.equal(isResponsesModel("qwen3.8-flash"), true);
@@ -12,6 +16,30 @@ test("responses capability follows the family, not the catalog size", () => {
     assert.equal(isResponsesModel("kimi-k2.5"), false);
     assert.equal(isResponsesModel("qwen-image-2.0"), false);
     assert.equal(isResponsesModel("auto"), true);
+});
+
+test("the decision model is a classifier and is opt-in", () => {
+    const host = "https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1";
+    assert.deepEqual(
+        buildModels(["qwen3.8-flash"], host).map((model) => model.id),
+        ["qwen3.8-flash"],
+    );
+    const models = buildModels(["qwen3.8-flash"], host, undefined, {
+        decision: true,
+    });
+    const decision = models.find((model) => model.id === "decision-model");
+    assert.deepEqual(decision, {
+        type: "classifier",
+        id: "decision-model",
+        name: "Qwen Decision Model",
+        api: "typesafe-system-one",
+        baseUrl: host,
+        input: ["text", "image"],
+        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+        contextWindow: 268_288,
+        compat: { imageInput: "assets", sendImageOptInHeader: false },
+    });
+    assert.equal(buildDecisionModel(host).contextWindow, 268_288);
 });
 
 test("known models keep their metadata and unknown ones get a fallback", () => {

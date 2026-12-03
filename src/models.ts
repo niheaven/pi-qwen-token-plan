@@ -30,6 +30,23 @@ export type ImageConfig = {
     };
 };
 
+export type ClassifierConfig = {
+    type: "classifier";
+    id: string;
+    name: string;
+    api: "typesafe-system-one";
+    baseUrl: string;
+    input: ("text" | "image")[];
+    cost: {
+        input: number;
+        output: number;
+        cacheRead: number;
+        cacheWrite: number;
+    };
+    contextWindow: number;
+    compat?: { imageInput: "assets"; sendImageOptInHeader?: boolean };
+};
+
 export type ModelConfig = {
     id: string;
     name: string;
@@ -337,13 +354,35 @@ export function buildImageModel(id: string, baseUrl: string): ImageConfig {
     };
 }
 
+/** Served by /compatible-mode/v1/systemone and absent from GET /models. */
+export const DECISION_MODEL_ID = "decision-model";
+
+export function buildDecisionModel(baseUrl: string): ClassifierConfig {
+    return {
+        type: "classifier",
+        id: DECISION_MODEL_ID,
+        name: "Qwen Decision Model",
+        api: "typesafe-system-one",
+        baseUrl: baseUrl.replace(/\/+$/, ""),
+        // pi's System One transport sends images as TypeSafe assets
+        // (`{ "<image-1>": { data_base64 } }` plus the name before the state),
+        // which Qwen accepts; a bare data-URL list is rejected and the OpenRouter
+        // form is ignored.
+        input: ["text", "image"],
+        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+        contextWindow: 268_288,
+        compat: { imageInput: "assets", sendImageOptInHeader: false },
+    };
+}
+
 export function buildModels(
     ids: readonly string[],
     baseUrl = "",
     builtin?: ReadonlyMap<string, BuiltinMetadata>,
-): (ModelConfig | ImageConfig)[] {
+    options: { decision?: boolean } = {},
+): (ModelConfig | ImageConfig | ClassifierConfig)[] {
     const seen = new Set<string>();
-    const models: (ModelConfig | ImageConfig)[] = [];
+    const models: (ModelConfig | ImageConfig | ClassifierConfig)[] = [];
     for (const id of ids) {
         if (seen.has(id)) continue;
         const metadata = builtin?.get(id);
@@ -357,6 +396,10 @@ export function buildModels(
             seen.add(id);
             models.push(buildMessagesModel(id, baseUrl, metadata));
         }
+    }
+    if (options.decision && !seen.has(DECISION_MODEL_ID)) {
+        seen.add(DECISION_MODEL_ID);
+        models.push(buildDecisionModel(baseUrl));
     }
     return models;
 }
