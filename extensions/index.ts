@@ -10,7 +10,6 @@ import type {
     ExtensionContext,
     ProviderModelConfig,
 } from "@earendil-works/pi-coding-agent";
-import { getLastAssistantUsage } from "@earendil-works/pi-coding-agent";
 import { adoptAccountEnv, pruneAccounts, readAccount } from "../src/account.ts";
 import { injectAnthropicServerTools } from "../src/anthropic-tools.ts";
 import { createTokenPlanOAuth } from "../src/auth.ts";
@@ -38,14 +37,10 @@ import {
     providerEntry,
 } from "../src/providers.ts";
 import { fetchQuota, type QuotaReport, statusText } from "../src/quota.ts";
-import {
-    formatQuota,
-    plainBar,
-    quotaTitle,
-    reportRows,
-} from "../src/quota-format.ts";
+import { formatQuota, quotaTitle, reportRows } from "../src/quota-format.ts";
 import { createResponsesApi } from "../src/responses.ts";
 import { settingsMenu } from "../src/settings.ts";
+import { lastResponse, tokenRows } from "../src/tokens.ts";
 import { registerTools } from "../src/tools.ts";
 
 const STATUS_KEY = "qwen-quota";
@@ -555,66 +550,20 @@ export default async function register(pi: ExtensionAPI): Promise<void> {
         });
     }
     registerCacheCommand();
-    // ── Tools ──────────────────────────────────────────────────────────
-    const formatCount = (value: number | null | undefined) => {
-        const number = asNumber(value);
-        return number !== undefined ? number.toLocaleString("en-US") : "?";
-    };
-    /** `270.6K` / `1.0M`, so a context row fits a narrow panel. */
-    const shortCount = (value: number | null | undefined) => {
-        const number = asNumber(value);
-        if (number === undefined) return "?";
-        if (number >= 1_000_000) return `${(number / 1_000_000).toFixed(1)}M`;
-        if (number >= 1_000) return `${(number / 1_000).toFixed(1)}K`;
-        return `${number}`;
-    };
-
     function registerTokensCommand(): void {
         pi.registerCommand("qwen-tokens", {
             description:
                 "Show estimated context tokens and the last response token usage",
             handler: async (_args, ctx) => {
-                const usage = ctx.getContextUsage();
-                const last = getLastAssistantUsage(
-                    ctx.sessionManager.getEntries(),
-                );
-                const model = ctx.model
-                    ? `${ctx.model.provider}/${ctx.model.id}`
-                    : "no model";
-                const lines: string[] = [];
-                if (usage?.tokens != null) {
-                    const percent = usage.percent ?? 0;
-                    lines.push(
-                        `context  ${plainBar(percent)} ${percent.toFixed(1).padStart(4)}% · ${shortCount(usage.tokens)} / ${shortCount(usage.contextWindow)}`,
-                    );
-                } else {
-                    lines.push(
-                        `context  unavailable; window ${shortCount(usage?.contextWindow ?? ctx.model?.contextWindow)}`,
-                    );
-                }
-                if (last) {
-                    const rows: [string, number | null | undefined][] = [
-                        ["input", last.input],
-                        ["cached", last.cacheRead],
-                        ["output", last.output],
-                    ];
-                    if (last.reasoning) rows.push(["thinking", last.reasoning]);
-                    for (const [label, value] of rows)
-                        lines.push(
-                            `${label.padEnd(8)} ${formatCount(value).padStart(9)}`,
-                        );
-                } else {
-                    lines.push("no response usage yet");
-                }
-                const tools = toolUsage();
-                if (tools)
-                    lines.push(
-                        `tools    ${Object.entries(tools)
-                            .map(([name, count]) => `${name} ${count}`)
-                            .join(" · ")}`,
-                    );
+                const current = ctx.model?.id ?? "no model";
+                const lines = tokenRows({
+                    context: ctx.getContextUsage(),
+                    last: lastResponse(ctx.sessionManager.getEntries()),
+                    current,
+                    tools: toolUsage(),
+                });
                 await showPanel(ctx, {
-                    title: `Qwen tokens · ${model}`,
+                    title: `Qwen tokens · ${current}`,
                     lines,
                 });
                 return Promise.resolve();

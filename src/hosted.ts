@@ -219,14 +219,20 @@ export function appendSources(
 
 export type ToolUsage = Record<string, number>;
 
-let lastToolUsage: ToolUsage | undefined;
+export type ToolUsageRecord = {
+    /** The model the counts belong to; a switch must not inherit them. */
+    model: string;
+    counts: ToolUsage;
+};
+
+let lastToolUsage: ToolUsageRecord | undefined;
 
 /** Tool call counts from the most recent response, for `/qwen-tokens`. */
-export function toolUsage(): ToolUsage | undefined {
+export function toolUsage(): ToolUsageRecord | undefined {
     return lastToolUsage;
 }
 
-function recordToolUsage(response: unknown): void {
+function recordToolUsage(model: string, response: unknown): void {
     const body = asObject(response);
     const counts: ToolUsage = {};
     const collect = (value: unknown): void => {
@@ -239,14 +245,16 @@ function recordToolUsage(response: unknown): void {
     };
     collect(body?.tool_usage);
     collect(asObject(body?.usage)?.x_tools);
-    if (Object.keys(counts).length > 0) lastToolUsage = counts;
+    if (Object.keys(counts).length > 0) lastToolUsage = { model, counts };
 }
 
 /**
  * One augmenter per request: it collects `web_search_call` sources while the
  * stream runs and appends them to the message that closes the response.
  */
-export function createStreamAugmenter(): (event: JsonValue) => void {
+export function createStreamAugmenter(
+    modelId: string,
+): (event: JsonValue) => void {
     const collected: Citation[] = [];
     return (event: JsonValue): void => {
         const streamEvent = asObject(event) as ProviderStreamEvent | undefined;
@@ -261,7 +269,7 @@ export function createStreamAugmenter(): (event: JsonValue) => void {
             return;
         }
         if (type === "response.completed") {
-            recordToolUsage(asObject(streamEvent)?.response);
+            recordToolUsage(modelId, asObject(streamEvent)?.response);
         }
     };
 }

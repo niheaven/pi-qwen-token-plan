@@ -48,7 +48,7 @@ export function withPlanOptions<T extends StreamOptions | undefined>(
     };
 
     const originalEvent = options?.onProviderStreamEvent;
-    const augment = createStreamAugmenter();
+    const augment = createStreamAugmenter(modelId);
     const onProviderStreamEvent: StreamEventHook = async (event, model) => {
         augment(event as JsonValue);
         await originalEvent?.(event, model);

@@ -133,7 +133,7 @@ test("annotations become one bounded source list", () => {
 });
 
 test("streamed search sources are appended to the message", () => {
-    const augment = createStreamAugmenter();
+    const augment = createStreamAugmenter("qwen4-max");
     augment({
         type: "response.output_item.done",
         item: {
@@ -150,7 +150,7 @@ test("streamed search sources are appended to the message", () => {
 });
 
 test("tool usage is recorded from the completed response", () => {
-    const augment = createStreamAugmenter();
+    const augment = createStreamAugmenter("qwen4-max");
     augment({
         type: "response.completed",
         response: {
@@ -160,5 +160,8 @@ test("tool usage is recorded from the completed response", () => {
             },
         },
     });
-    assert.deepEqual(toolUsage(), { web_search: 2, web_extractor: 1 });
+    assert.deepEqual(toolUsage(), {
+        model: "qwen4-max",
+        counts: { web_search: 2, web_extractor: 1 },
+    });
 });
