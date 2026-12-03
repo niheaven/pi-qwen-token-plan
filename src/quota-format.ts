@@ -162,7 +162,7 @@ function credits(value: number | undefined): string {
     return value.toLocaleString("en-US", { maximumFractionDigits: 1 });
 }
 
-function quotaTitle(report: QuotaReport): string {
+export function quotaTitle(report: QuotaReport): string {
     const base =
         report.source === "seats"
             ? "Qwen Token Plan seats"
@@ -171,40 +171,65 @@ function quotaTitle(report: QuotaReport): string {
     return plans.length > 1 ? `${base} (${plans.join(", ")})` : base;
 }
 
-function windowLines(report: QuotaReport, now: number): string[] {
-    return report.windows.map((window) => {
-        const reset = countdown(window.resetsAt, now);
-        const label = windowLabel(window).padEnd(4);
-        const left = `${window.percentRemaining.toFixed(1).padStart(5)}% left`;
-        const tail = reset ? `    resets in ${reset}` : "";
-        return `  ${label} ${left}${tail}`;
-    });
+/** Monochrome bar, so a panel can draw it without colour codes. */
+export function plainBar(percent: number | undefined): string {
+    const share =
+        percent === undefined
+            ? 0
+            : Math.round(
+                  (Math.min(100, Math.max(0, percent)) / 100) * BAR_WIDTH,
+              );
+    return `${"█".repeat(share)}${"░".repeat(BAR_WIDTH - share)}`;
 }
 
-function seatLines(report: QuotaReport, now: number): string[] {
-    const lines: string[] = [];
-    if (report.windows.length > 0) lines.push("  seats");
+function row(
+    icon: string,
+    label: string,
+    percent: number | undefined,
+    detail: string,
+    reset: string | undefined,
+): string {
+    const pct =
+        percent === undefined ? " --" : `${Math.round(percent)}%`.padStart(3);
+    const tail = reset ? ` · ${reset}` : "";
+    return `${icon} ${label.padEnd(16)} ${plainBar(percent)} ${pct}${detail}${tail}`.trimEnd();
+}
+
+/**
+ * The report as rows of `gauge label bar percent left detail`, shared by the
+ * panel and the plain-text fallback so both show the same numbers.
+ */
+export function reportRows(report: QuotaReport, now = Date.now()): string[] {
+    const rows = report.windows.map((window) =>
+        row(
+            gauge(window.percentRemaining),
+            windowLabel(window),
+            window.percentRemaining,
+            "",
+            countdown(window.resetsAt, now),
+        ),
+    );
     for (const seat of report.seats) {
-        const reset = countdown(seat.resetsAt, now);
         const amount =
             seat.surplus !== undefined && seat.total !== undefined
-                ? `  ${credits(seat.surplus)} / ${credits(seat.total)} credits`
+                ? ` · ${credits(seat.surplus)}/${credits(seat.total)}`
                 : "";
-        const percent =
-            seat.percentRemaining === undefined
-                ? "no ratio"
-                : `${seat.percentRemaining.toFixed(1)}% left`;
-        const spec = seat.spec ? ` (${seat.spec})` : "";
-        const tail = reset ? `    resets in ${reset}` : "";
-        lines.push(`  ${seat.name}${spec}  ${percent}${amount}${tail}`);
+        rows.push(
+            row(
+                gauge(seat.percentRemaining),
+                `${seat.name}${seat.spec ? ` (${seat.spec})` : ""}`,
+                seat.percentRemaining,
+                amount,
+                countdown(seat.resetsAt, now),
+            ),
+        );
     }
-    return lines;
+    return rows;
 }
 
 /** Detailed report for `/qwen-quota`. */
 export function formatQuota(report: QuotaReport, now = Date.now()): string {
-    const lines = [quotaTitle(report), ...windowLines(report, now)];
-    if (report.seats.length > 0) lines.push(...seatLines(report, now));
+    const lines = [quotaTitle(report), ...reportRows(report, now)];
     if (report.windows.length === 0 && report.seats.length === 0)
         lines.push(
             "  No plan answered for this key. Check the Bailian console subscription.",

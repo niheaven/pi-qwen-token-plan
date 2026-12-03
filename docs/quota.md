@@ -2,7 +2,7 @@
 
 `/qwen-quota` renders a report, and the footer keeps a one-line summary. Both come from the same fetch, cached in memory: 5 minutes on success, 10 seconds on failure. `/qwen-quota refresh` bypasses the cache.
 
-There is no single usage endpoint, and no token-count API at all. Credits are not derived from tokens, so the report shows percentages and reset times rather than an estimate.
+The report opens as a panel sized to its own content (`Esc` or `Enter` closes it) and falls back to a notification when there is no terminal to draw over. There is no single usage endpoint, and no token-count API at all. Credits are not derived from tokens, so the report shows percentages and reset times rather than an estimate.
 
 ## Plan detection
 

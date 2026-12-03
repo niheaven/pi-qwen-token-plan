@@ -30,18 +30,20 @@ import {
     buildModels,
     fetchModelIds,
 } from "../src/models.ts";
+import { showPanel } from "../src/panel.ts";
 import {
     isOurProvider,
     LOGIN_PROVIDER,
     PROVIDERS,
     providerEntry,
 } from "../src/providers.ts";
+import { fetchQuota, type QuotaReport, statusText } from "../src/quota.ts";
 import {
-    fetchQuota,
     formatQuota,
-    type QuotaReport,
-    statusText,
-} from "../src/quota.ts";
+    plainBar,
+    quotaTitle,
+    reportRows,
+} from "../src/quota-format.ts";
 import { createResponsesApi } from "../src/responses.ts";
 import { settingsMenu } from "../src/settings.ts";
 import { registerTools } from "../src/tools.ts";
@@ -490,12 +492,13 @@ export default async function register(pi: ExtensionAPI): Promise<void> {
                     : activeProvider;
                 if (command === "refresh") quotaCache.delete(provider);
                 const report = await getQuota(command === "refresh", provider);
-                ctx.ui.notify(
-                    formatQuota(report),
-                    report.windows.length || report.seats.length
-                        ? "info"
-                        : "warning",
-                );
+                if (report.windows.length === 0 && report.seats.length === 0)
+                    ctx.ui.notify(formatQuota(report), "warning");
+                else
+                    await showPanel(ctx, {
+                        title: quotaTitle(report),
+                        lines: reportRows(report),
+                    });
                 applyStatus(ctx, report);
             },
         });
@@ -557,12 +560,20 @@ export default async function register(pi: ExtensionAPI): Promise<void> {
         const number = asNumber(value);
         return number !== undefined ? number.toLocaleString("en-US") : "?";
     };
+    /** `270.6K` / `1.0M`, so a context row fits a narrow panel. */
+    const shortCount = (value: number | null | undefined) => {
+        const number = asNumber(value);
+        if (number === undefined) return "?";
+        if (number >= 1_000_000) return `${(number / 1_000_000).toFixed(1)}M`;
+        if (number >= 1_000) return `${(number / 1_000).toFixed(1)}K`;
+        return `${number}`;
+    };
 
     function registerTokensCommand(): void {
         pi.registerCommand("qwen-tokens", {
             description:
                 "Show estimated context tokens and the last response token usage",
-            handler: (_args, ctx) => {
+            handler: async (_args, ctx) => {
                 const usage = ctx.getContextUsage();
                 const last = getLastAssistantUsage(
                     ctx.sessionManager.getEntries(),
@@ -570,38 +581,42 @@ export default async function register(pi: ExtensionAPI): Promise<void> {
                 const model = ctx.model
                     ? `${ctx.model.provider}/${ctx.model.id}`
                     : "no model";
-                const lines = [`Qwen token usage (${model})`];
+                const lines: string[] = [];
                 if (usage?.tokens != null) {
+                    const percent = usage.percent ?? 0;
                     lines.push(
-                        `  context estimate: ${formatCount(usage.tokens)} / ${formatCount(usage.contextWindow)} (${(usage.percent ?? 0).toFixed(1)}%)`,
+                        `context  ${plainBar(percent)} ${percent.toFixed(1).padStart(4)}% · ${shortCount(usage.tokens)} / ${shortCount(usage.contextWindow)}`,
                     );
                 } else {
                     lines.push(
-                        `  context estimate unavailable; window ${formatCount(usage?.contextWindow ?? ctx.model?.contextWindow)}`,
+                        `context  unavailable; window ${shortCount(usage?.contextWindow ?? ctx.model?.contextWindow)}`,
                     );
                 }
                 if (last) {
-                    lines.push(
-                        `  last response: input ${formatCount(last.input)} · cached ${formatCount(last.cacheRead)} · output ${formatCount(last.output)}` +
-                            (last.reasoning
-                                ? ` (reasoning ${formatCount(last.reasoning)})`
-                                : "") +
-                            ` · total ${formatCount(last.totalTokens)}`,
-                    );
+                    const rows: [string, number | null | undefined][] = [
+                        ["input", last.input],
+                        ["cached", last.cacheRead],
+                        ["output", last.output],
+                    ];
+                    if (last.reasoning) rows.push(["thinking", last.reasoning]);
+                    for (const [label, value] of rows)
+                        lines.push(
+                            `${label.padEnd(8)} ${formatCount(value).padStart(9)}`,
+                        );
                 } else {
-                    lines.push("  no response usage yet");
+                    lines.push("no response usage yet");
                 }
                 const tools = toolUsage();
                 if (tools)
                     lines.push(
-                        `  built-in tools: ${Object.entries(tools)
+                        `tools    ${Object.entries(tools)
                             .map(([name, count]) => `${name} ${count}`)
                             .join(" · ")}`,
                     );
-                lines.push(
-                    "  Credits are not derived from tokens; check the Bailian console usage analysis.",
-                );
-                ctx.ui.notify(lines.join("\n"), "info");
+                await showPanel(ctx, {
+                    title: `Qwen tokens · ${model}`,
+                    lines,
+                });
                 return Promise.resolve();
             },
         });
