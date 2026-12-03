@@ -27,9 +27,7 @@ import { asNumber, asObject, asString, type JsonValue } from "../src/json.ts";
 import { dashScopeRoot, qwenImagesApi, setMediaRoot } from "../src/media.ts";
 import {
     type BuiltinMetadata,
-    buildDecisionModel,
     buildModels,
-    DECISION_MODEL_ID,
     fetchModelIds,
 } from "../src/models.ts";
 import {
@@ -91,53 +89,33 @@ function readAuth(): Record<
 }
 
 /**
- * pi's own catalog cache (`models-store.json`) carries no schema version, so a
- * stale entry is detected by shape: one bad model discards the whole snapshot.
+ * pi's catalog cache keeps the models it was given. Only the ids are reused: the
+ * metadata is rebuilt from the current table, so a corrected limit takes effect
+ * without waiting for a network refresh.
  */
-function restoredModels(
-    entry: { models?: unknown } | undefined,
-    provider: string,
-): ProviderModelConfig[] {
-    const models = entry?.models;
-    if (!Array.isArray(models) || models.length === 0) return [];
-    const valid = models.every((model) => {
-        const candidate = asObject(model);
-        if (!candidate) return false;
-        const id = asString(candidate.id);
-        const api = asString(candidate.api);
-        const owner = asString(candidate.provider);
-        const type = asString(candidate.type);
-        return (
-            id !== undefined &&
-            (owner === undefined || owner === provider) &&
-            api !== undefined &&
-            (type === undefined ||
-                type === "chat" ||
-                type === "image" ||
-                type === "classifier")
-        );
-    });
-    return valid ? (models as ProviderModelConfig[]) : [];
-}
-
-/** Read pi's stored snapshot at registration, before any refresh context exists. */
-function readStoredCatalog(provider: string): {
-    models: ProviderModelConfig[];
-    at: number;
-} {
+function readStoredIds(provider: string): { ids: string[]; at: number } {
     try {
         const store = JSON.parse(
             readFileSync(resolve(agentDir(), "models-store.json"), "utf8"),
         ) as JsonValue;
         const entry = asObject(asObject(store)?.[provider]);
-        const models = restoredModels(entry, provider);
+        const models = entry?.models;
+        if (!Array.isArray(models)) return { ids: [], at: 0 };
+        const ids: string[] = [];
+        for (const model of models) {
+            const candidate = asObject(model);
+            const id = asString(candidate?.id);
+            const owner = asString(candidate?.provider);
+            if (!id || (owner !== undefined && owner !== provider)) continue;
+            ids.push(id);
+        }
         const checkedAt = asNumber(entry?.checkedAt);
         return {
-            models,
-            at: models.length > 0 && checkedAt !== undefined ? checkedAt : 0,
+            ids,
+            at: ids.length > 0 && checkedAt !== undefined ? checkedAt : 0,
         };
     } catch {
-        return { models: [], at: 0 };
+        return { ids: [], at: 0 };
     }
 }
 
@@ -206,23 +184,16 @@ export default async function register(pi: ExtensionAPI): Promise<void> {
                     asString(stored?.key) !== undefined ||
                     envKeyName(provider.id) !== undefined));
         const seeded = authorized
-            ? readStoredCatalog(provider.id)
-            : { models: [], at: 0 };
-        // The decision model is absent from GET /models, so a catalog restored
-        // from an older snapshot needs it appended here.
-        const appendedDecision = !seeded.models.some(
-            (model) => model.id === DECISION_MODEL_ID,
-        );
-        if (appendedDecision)
-            seeded.models.push(
-                buildDecisionModel(endpoints.openai) as ProviderModelConfig,
-            );
+            ? readStoredIds(provider.id)
+            : { ids: [], at: 0 };
         const state: CatalogState = {
-            models: seeded.models,
+            models: buildModels(seeded.ids, endpoints.openai, catalog, {
+                decision: true,
+            }) as ProviderModelConfig[],
             at: seeded.at,
             // A catalog seeded from the store is already persisted; a bootstrapped
-            // one, or one that just gained the classifier, is not.
-            persisted: seeded.models.length > 0 && !appendedDecision,
+            // one is not.
+            persisted: seeded.ids.length > 0,
             baseUrl: endpoints.openai,
         };
         states.set(provider.id, state);

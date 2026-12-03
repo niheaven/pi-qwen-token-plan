@@ -34,19 +34,36 @@ Ids containing `image`, `audio`, `video`, `tts`, `asr`, `embed`, `rerank`, `wan`
 
 ## Metadata
 
-Model metadata is layered:
+Model metadata is layered, most specific first:
 
-1. pi's built-in Qwen catalogs supply name, context window, max output and thinking levels when the id is known there.
-2. The `KNOWN` table in `src/models.ts` covers ids those catalogs do not have.
+1. The `KNOWN` table in `src/models.ts` carries the documented context window, max output, input kinds and thinking levels, and wins wherever it has an entry: pi's catalogs lag the Model Studio pages (kimi's max output, MiniMax's context, deepseek's rounding).
+2. pi's built-in Qwen catalogs fill in the name, reasoning support and any id `KNOWN` does not cover.
 3. Anything still unknown falls back to 1M context, 65k output and the full thinking scale.
 
 The extension registers all four native provider ids above with this catalog, so the picker shows one Qwen catalog per region rather than a mix of wires. Ids with no stored credential list no models until one is added; the catalog and its wire come from the same fetch, so a region can never serve another region's models.
+
+## Limits
+
+Context and max output per model family come from the Model Studio model pages (`/zh/model-studio/<model>.md`):
+
+| Family                       | Context   | Max output            | Input              |
+| ---------------------------- | --------- | --------------------- | ------------------ |
+| `qwen4-max`                  | 1,000,000 | 262,144 with thinking | text, image, video |
+| `qwen3.8-max/-flash`         | 1,000,000 | 131,072               | text, image, video |
+| `qwen3.7-max`                | 1,000,000 | 131,072               | text               |
+| `qwen3.7-plus`               | 1,000,000 | 131,072               | text, image, video |
+| `qwen3.6-plus/-flash`        | 1,000,000 | 65,536                | text, image, video |
+| `deepseek-v4-pro`            | 1,000,000 | 393,216               | text               |
+| `deepseek-v4.1-flash`        | 1,000,000 | 393,216               | text, image        |
+| `glm-5.2`, `glm-5.3`         | 1,048,576 | 131,072               | text               |
+| `kimi-k2.5/-k2.6/-k2.7-code` | 262,144   | 16,384                | text, image, video |
+| `MiniMax-M2.5`               | 204,800   | 32,768                | text               |
 
 ## Thinking levels
 
 pi's levels are mapped per model family. A `null` value means "not offered"; `off: null` means no `reasoning` field is sent at all, so the provider default applies.
 
-- `qwen4-max`: `none`/`minimal`/`low`/`medium`/`high`/`xhigh`/`max`, default `high`; `minimal`/`low` collapse to `low`, `medium`/`high` to `high`, `xhigh`/`max` to `xhigh`
+- `qwen4-max`: `none`/`minimal`/`low`/`medium`/`high`/`xhigh`/`max`, default `high`; `minimal`/`low` collapse to `low`, `medium`/`high` to `high`, `xhigh`/`max` to `xhigh` (the model document lists only `low`/`high`/`xhigh`)
 - `qwen3.8-*`: `none`/`low`/`medium`/`xhigh`, default `xhigh`; `minimal` -> `low`, `high`/`max` -> `xhigh`
 - `deepseek-v4-flash`, `deepseek-v4-pro-0813`: `none`/`low`/`high`/`max`, default `high`
 - `deepseek-v4.1-flash*`: `none`/`low`/`high`/`max`, default `high`; `medium`/`xhigh` map to `high`

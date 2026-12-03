@@ -65,7 +65,8 @@ test("known models keep their metadata and unknown ones get a fallback", () => {
     const glm5 = models[2] as import("../src/models.ts").ModelConfig;
     assert.equal(glm5.api, "anthropic-messages");
     assert.deepEqual(glm5.input, ["text"]);
-    assert.equal(glm5.maxTokens, 65_536);
+    assert.equal(glm5.maxTokens, 16_384);
+    assert.equal(glm5.contextWindow, 202_752);
     const glm = models[3] as import("../src/models.ts").ModelConfig;
     assert.deepEqual(glm.input, ["text"]);
     assert.equal(glm.maxTokens, 131_072);

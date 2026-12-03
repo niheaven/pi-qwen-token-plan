@@ -146,10 +146,21 @@ const DEEPSEEK_LEVELS = {
     max: "max",
 };
 
+/** qwen4-max documents only low/high/xhigh, with minimal→low and max→xhigh. */
+const QWEN4_LEVELS = {
+    off: null,
+    minimal: "low",
+    low: "low",
+    medium: "high",
+    high: "high",
+    xhigh: "xhigh",
+    max: "xhigh",
+};
+
 type Known = {
     contextWindow: number;
     maxTokens: number;
-    levels: Record<string, string | null>;
+    levels?: Record<string, string | null>;
     image: boolean;
 };
 
@@ -165,14 +176,15 @@ const KNOWN = {
     },
     "qwen4-max": {
         contextWindow: 1_000_000,
+        // 131072 in non-thinking mode, 262144 with thinking, which is the default.
         maxTokens: 262_144,
-        levels: ALL_LEVELS,
+        levels: QWEN4_LEVELS,
         image: true,
     },
     "qwen4-max-preview": {
         contextWindow: 1_000_000,
         maxTokens: 393_216,
-        levels: QWEN_38_LEVELS,
+        levels: QWEN4_LEVELS,
         image: true,
     },
     "qwen3.8-max": {
@@ -195,7 +207,7 @@ const KNOWN = {
     },
     "qwen3.7-plus": {
         contextWindow: 1_000_000,
-        maxTokens: 65_536,
+        maxTokens: 131_072,
         levels: ALL_LEVELS,
         image: true,
     },
@@ -213,36 +225,47 @@ const KNOWN = {
     },
     "deepseek-v4-pro": {
         contextWindow: 1_000_000,
-        maxTokens: 384_000,
+        maxTokens: 393_216,
         levels: DEEPSEEK_LEVELS,
         image: false,
     },
     "deepseek-v4-pro-0813": {
         contextWindow: 1_000_000,
-        maxTokens: 384_000,
+        maxTokens: 393_216,
         levels: DEEPSEEK_LEVELS,
         image: false,
     },
     "deepseek-v4-flash-0731": {
         contextWindow: 1_000_000,
-        maxTokens: 384_000,
+        maxTokens: 393_216,
         levels: DEEPSEEK_LEVELS,
         image: false,
     },
     "deepseek-v4.1-flash": {
         contextWindow: 1_000_000,
-        maxTokens: 384_000,
+        maxTokens: 393_216,
         levels: DEEPSEEK_LEVELS,
         image: true,
     },
     "deepseek-v4.1-flash-1017": {
         contextWindow: 1_000_000,
-        maxTokens: 384_000,
+        maxTokens: 393_216,
         levels: DEEPSEEK_LEVELS,
         image: true,
     },
+    // glm-5 and glm-5.1 document a 202k window, not the 1M of later models.
+    "glm-5": {
+        contextWindow: 202_752,
+        maxTokens: 16_384,
+        image: false,
+    },
+    "glm-5.1": {
+        contextWindow: 202_745,
+        maxTokens: 131_072,
+        image: false,
+    },
     "glm-5.2": {
-        contextWindow: 1_000_000,
+        contextWindow: 1_048_576,
         maxTokens: 131_072,
         levels: {
             off: null,
@@ -256,7 +279,7 @@ const KNOWN = {
         image: false,
     },
     "glm-5.3": {
-        contextWindow: 1_000_000,
+        contextWindow: 1_048_576,
         maxTokens: 131_072,
         levels: {
             off: null,
@@ -267,6 +290,32 @@ const KNOWN = {
             xhigh: null,
             max: "max",
         },
+        image: false,
+    },
+    // Kimi and MiniMax are chat-only (Anthropic Messages) and document a much
+    // smaller window than the Qwen families.
+    "kimi-k2.5": {
+        contextWindow: 262_144,
+        maxTokens: 16_384,
+        levels: ALL_LEVELS,
+        image: true,
+    },
+    "kimi-k2.6": {
+        contextWindow: 262_144,
+        maxTokens: 16_384,
+        levels: ALL_LEVELS,
+        image: true,
+    },
+    "kimi-k2.7-code": {
+        contextWindow: 262_144,
+        maxTokens: 16_384,
+        levels: ALL_LEVELS,
+        image: true,
+    },
+    "MiniMax-M2.5": {
+        contextWindow: 204_800,
+        maxTokens: 32_768,
+        levels: ALL_LEVELS,
         image: false,
     },
 } satisfies Record<string, Known>;
@@ -286,9 +335,12 @@ function prettyName(id: string): string {
 
 function chatBase(id: string, builtin?: BuiltinMetadata) {
     const known = knownFor(id);
-    const textOnly = /^deepseek|^glm|^auto/i.test(id);
+    const textOnly =
+        /^deepseek-v4-pro|^deepseek-v4-flash|^glm|^auto|^minimax/i.test(id);
+    // The verified table wins: pi's built-in catalogs predate several documented
+    // limits (deepseek 384000 vs 393216, kimi 98304/262144 vs 16384, ...).
     const image =
-        builtin?.input?.includes("image") ?? known?.image ?? !textOnly;
+        known?.image ?? builtin?.input?.includes("image") ?? !textOnly;
     return {
         id,
         name: builtin?.name ?? prettyName(id),
@@ -296,14 +348,14 @@ function chatBase(id: string, builtin?: BuiltinMetadata) {
         cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
         reasoning: builtin?.reasoning ?? true,
         contextWindow:
-            builtin?.contextWindow ?? known?.contextWindow ?? 1_000_000,
+            known?.contextWindow ?? builtin?.contextWindow ?? 1_000_000,
         maxTokens:
-            builtin?.maxTokens ??
             known?.maxTokens ??
-            (/^deepseek/i.test(id) ? 384_000 : 65_536),
+            builtin?.maxTokens ??
+            (/^deepseek/i.test(id) ? 393_216 : 65_536),
         thinkingLevelMap:
-            builtin?.thinkingLevelMap ??
             known?.levels ??
+            builtin?.thinkingLevelMap ??
             (/^deepseek/i.test(id) ? DEEPSEEK_LEVELS : ALL_LEVELS),
     };
 }
