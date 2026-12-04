@@ -13,6 +13,7 @@ test("responses capability follows the family, not the catalog size", () => {
     assert.equal(isResponsesModel("glm-5.1"), false);
     assert.equal(isResponsesModel("glm-5.2"), true);
     assert.equal(isResponsesModel("glm-5.3"), true);
+    assert.equal(isResponsesModel("glm-5.4"), true);
     assert.equal(isResponsesModel("kimi-k2.5"), false);
     assert.equal(isResponsesModel("qwen-image-2.0"), false);
     assert.equal(isResponsesModel("auto"), true);
@@ -48,11 +49,12 @@ test("known models keep their metadata and unknown ones get a fallback", () => {
         "qwen4-max",
         "glm-5",
         "glm-5.3",
+        "glm-5.4",
         "qwen3.8-flash",
     ]);
     assert.deepEqual(
         models.map((model) => model.id),
-        ["qwen3.8-flash", "qwen4-max", "glm-5", "glm-5.3"],
+        ["qwen3.8-flash", "qwen4-max", "glm-5", "glm-5.3", "glm-5.4"],
     );
     const flash = models[0] as import("../src/models.ts").ModelConfig;
     assert.equal(flash.api, "openai-responses");
@@ -70,6 +72,14 @@ test("known models keep their metadata and unknown ones get a fallback", () => {
     const glm = models[3] as import("../src/models.ts").ModelConfig;
     assert.deepEqual(glm.input, ["text"]);
     assert.equal(glm.maxTokens, 131_072);
+    // glm-5.4 is the first glm that takes images; it still answers Responses.
+    const glm54 = models[4] as import("../src/models.ts").ModelConfig;
+    assert.equal(glm54.api, "openai-responses");
+    assert.deepEqual(glm54.input, ["text", "image"]);
+    assert.equal(glm54.contextWindow, 1_048_576);
+    assert.equal(glm54.maxTokens, 131_072);
+    assert.equal(glm54.thinkingLevelMap?.max, "max");
+    assert.equal(glm54.thinkingLevelMap?.off, null);
 });
 test("Anthropic models derive the apps/anthropic base URL", async () => {
     const { buildMessagesModel } = await import("../src/models.ts");

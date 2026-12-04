@@ -56,6 +56,7 @@ Context and max output per model family come from the Model Studio model pages (
 | `deepseek-v4-pro`            | 1,000,000 | 393,216               | text               |
 | `deepseek-v4.1-flash`        | 1,000,000 | 393,216               | text, image        |
 | `glm-5.2`, `glm-5.3`         | 1,048,576 | 131,072               | text               |
+| `glm-5.4`                    | 1,048,576 | 131,072               | text, image        |
 | `kimi-k2.5/-k2.6/-k2.7-code` | 262,144   | 16,384                | text, image, video |
 | `MiniMax-M2.5`               | 204,800   | 32,768                | text               |
 
@@ -69,6 +70,7 @@ pi's levels are mapped per model family. A `null` value means "not offered"; `of
 - `deepseek-v4.1-flash*`: `none`/`low`/`high`/`max`, default `high`; `medium`/`xhigh` map to `high`
 - `deepseek-v4-pro`: `none`/`high`/`max`, default `high`
 - `glm-5.3`: `low`/`high`/`max`, default `max`, no off
+- `glm-5.4`: `low`/`high`/`max`, default `max`, no off (`low`, `high` and `max` answer on the endpoint; `none`, `minimal`, `medium` and `xhigh` are rejected)
 - `glm-5.2`: `none`/`high`/`max`, default `high`
 
 ## `auto`

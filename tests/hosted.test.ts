@@ -47,6 +47,12 @@ test("hosted tools are gated by model family", () => {
     assert.deepEqual(names("deepseek-v4.1-flash"), []);
     assert.deepEqual(names("glm-5.2"), ["web_search", "web_extractor"]);
     assert.deepEqual(names("glm-5.3"), []);
+    // glm-5.4 is on neither documented list, but both tools answer on it.
+    assert.deepEqual(names("glm-5.4"), [
+        "web_search",
+        "web_extractor",
+        "code_interpreter",
+    ]);
 });
 
 test("image tools follow their own family list", () => {
@@ -63,6 +69,8 @@ test("supportsCodeInterpreter excludes qwen3.6-27b", () => {
     assert.equal(supportsCodeInterpreter("qwen3.6-plus"), true);
     assert.equal(supportsCodeInterpreter("qwen3.6-27b"), false);
     assert.equal(supportsCodeInterpreter("glm-5.2"), false);
+    assert.equal(supportsCodeInterpreter("glm-5.3"), false);
+    assert.equal(supportsCodeInterpreter("glm-5.4"), true);
     assert.equal(supportsWebTools("glm-5.2"), true);
 });
 

@@ -87,7 +87,7 @@ export const ANTHROPIC_COMPAT = {
 };
 
 const RESPONSES_FAMILY = /^(qwen|deepseek)/i;
-/** Verified on /responses: glm-5.2 and glm-5.3; glm-5 and glm-5.1 are agent-disabled. */
+/** Verified on /responses: glm-5.2, glm-5.3 and glm-5.4; glm-5 and glm-5.1 are agent-disabled. */
 const RESPONSES_GLM = /^glm-(?:5\.[2-9]|[6-9])/i;
 /** kimi-k3 and kimi-k3.1-pro speak the Responses wire; kimi-k2.* does not. */
 const RESPONSES_KIMI = /^kimi-k3/i;
@@ -291,6 +291,21 @@ const KNOWN = {
             max: "max",
         },
         image: false,
+    },
+    // glm-5.4 is the first glm on the plan that takes images.
+    "glm-5.4": {
+        contextWindow: 1_048_576,
+        maxTokens: 131_072,
+        levels: {
+            off: null,
+            minimal: null,
+            low: "low",
+            medium: null,
+            high: "high",
+            xhigh: null,
+            max: "max",
+        },
+        image: true,
     },
     // Kimi and MiniMax are chat-only (Anthropic Messages) and document a much
     // smaller window than the Qwen families.

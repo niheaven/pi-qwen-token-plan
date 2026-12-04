@@ -15,17 +15,19 @@ const WEB_FAMILIES = [
     /^deepseek-v4-pro/, // deepseek-v4-pro, -0813
     /^deepseek-v4-flash/, // deepseek-v4-flash-0731
     /^deepseek-v4\.1-flash-1017/,
-    /^glm-5\.2/, // glm-5.3 is not on the list
+    /^glm-5\.2/, // 5.3 and 5.4 are not on the documented list
+    /^glm-5\.4/, // probed: web_search and web_extractor both fire on it
     /^kimi-k3/,
 ];
 
-/** code_interpreter is narrower than web_search: no glm, no deepseek-v4-pro. */
+/** code_interpreter is narrower than web_search: no deepseek-v4-pro, and glm only from 5.4. */
 const CODE_INTERPRETER_FAMILIES = [
     /^auto$/,
     /^qwen4-/,
     /^qwen3\.[5-8]-(?!omni)/,
     /^deepseek-v4-flash/,
     /^deepseek-v4\.1-flash-1017/,
+    /^glm-5\.4/, // probed: code_interpreter_call comes back
     /^kimi-k3\.1-pro/,
 ];
 

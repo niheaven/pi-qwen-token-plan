@@ -8,10 +8,10 @@ These have no local handler. They are declared in the Responses `tools` array an
 
 Web tools (`web_search`, and `web_extractor` which must travel with it):
 
-- supported: `qwen4-*`, `qwen3.5-3.8` except `omni`, `deepseek-v4-pro`, `deepseek-v4-pro-0813`, `deepseek-v4-flash-0731`, `deepseek-v4.1-flash-1017`, `glm-5.2`, `kimi-k3*`, `auto`
+- supported: `qwen4-*`, `qwen3.5-3.8` except `omni`, `deepseek-v4-pro`, `deepseek-v4-pro-0813`, `deepseek-v4-flash-0731`, `deepseek-v4.1-flash-1017`, `glm-5.2`, `glm-5.4`, `kimi-k3*`, `auto`
 - not supported: `glm-5.3`, `deepseek-v4.1-flash` (the non-`1017` id), `glm-5`, `glm-5.1`, `kimi-k2.*`, `MiniMax-*`
 
-`code_interpreter` is narrower: no `glm-*`, no `deepseek-v4-pro`/`-0813`, no `deepseek-v4.1-flash`; `qwen3.6-27b` is excluded explicitly.
+`code_interpreter` is narrower: no `deepseek-v4-pro`/`-0813`, no `deepseek-v4.1-flash`, and of the glm family only `glm-5.4`; `qwen3.6-27b` is excluded explicitly.
 
 Image tools (`web_search_image`, and `image_search` which additionally needs an image in the request) are limited to `auto`, `qwen4-max`, `qwen3.8-max`/`flash`, `qwen3.7-plus` and `qwen3.6-plus`/`flash`. `qwen3.7-max` only gained them in its `2026-06-08` snapshot.
 
