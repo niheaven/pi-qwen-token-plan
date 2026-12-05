@@ -260,7 +260,7 @@ const KNOWN = {
         image: false,
     },
     "glm-5.1": {
-        contextWindow: 202_745,
+        contextWindow: 202_752,
         maxTokens: 131_072,
         image: false,
     },
@@ -317,13 +317,13 @@ const KNOWN = {
     },
     "kimi-k2.6": {
         contextWindow: 262_144,
-        maxTokens: 16_384,
+        maxTokens: 262_144,
         levels: ALL_LEVELS,
         image: true,
     },
     "kimi-k2.7-code": {
         contextWindow: 262_144,
-        maxTokens: 16_384,
+        maxTokens: 262_144,
         levels: ALL_LEVELS,
         image: true,
     },
