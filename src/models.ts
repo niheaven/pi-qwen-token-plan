@@ -343,8 +343,12 @@ function prettyName(id: string): string {
     return id
         .replace(/^qwen/i, "Qwen ")
         .replace(/^deepseek/i, "DeepSeek ")
+        .replace(/^glm/i, "GLM ")
+        .replace(/^kimi/i, "Kimi ")
+        .replace(/^minimax/i, "MiniMax ")
         .replace(/-/g, " ")
         .replace(/\b([a-z])/g, (s) => s.toUpperCase())
+        .replace(/\s+/g, " ")
         .trim();
 }
 

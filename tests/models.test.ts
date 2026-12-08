@@ -43,6 +43,21 @@ test("the decision model is a classifier and is opt-in", () => {
     assert.equal(buildDecisionModel(host).contextWindow, 268_288);
 });
 
+test("display names use the brand casing", () => {
+    const names = buildModels([
+        "glm-5.4",
+        "kimi-k2.7-code",
+        "MiniMax-M2.5",
+        "deepseek-v4-pro",
+    ]).map((model) => model.name);
+    assert.deepEqual(names, [
+        "GLM 5.4",
+        "Kimi K2.7 Code",
+        "MiniMax M2.5",
+        "DeepSeek V4 Pro",
+    ]);
+});
+
 test("known models keep their metadata and unknown ones get a fallback", () => {
     const models = buildModels([
         "qwen3.8-flash",
