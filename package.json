@@ -1,6 +1,6 @@
 {
     "name": "pi-qwen-token-plan",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "type": "module",
     "description": "Qwen Token Plan provider for pi: Responses/Anthropic Messages, hosted tools, quota, media and prompt cache",
     "license": "MIT",
