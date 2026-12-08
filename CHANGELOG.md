@@ -24,8 +24,9 @@ All notable changes to this project are recorded here. The format follows
 - Model limits, input kinds and thinking levels come from the Model Studio model
   pages; the extension's own table wins over pi's built-in catalogs, which lag.
 - Display names use the product casing (GLM, Kimi, MiniMax, DeepSeek, Qwen).
-- `Video model` is gone from `/qwen-settings`: the plan exposes one video model,
-  so only the on/off switch and the resolution remain.
+- `Video model` is gone from `/qwen-settings`: the video tool picks from the
+  scanned catalog (happywan first, then wan3.0-video) and accepts an explicit id,
+  so only the on/off switch and the resolution remain as settings.
 - Video and image ids from the catalog are classified by family and never
   registered as models, because pi has no video model type.
 
