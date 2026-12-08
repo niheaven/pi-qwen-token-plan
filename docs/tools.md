@@ -83,12 +83,16 @@ Output is saved under `~/.pi/agent/qwen-token-plan-media/` and also returned to 
 ### `qwen_video_generate`
 
 ```text
-qwen_video_generate({ prompt, model?, image?, references?, duration?, resolution?, ratio?, seed?, watermark? })
+qwen_video_generate({ prompt, model?, image?, lastFrame?, references?, referenceVideos?, referenceAudios?, taskType?, audio?, returnLastFrame?, outputFormat?, duration?, resolution?, ratio?, seed?, watermark? })
 ```
 
-- Families: `happyhorse` (`happyhorse-1.1-t2v`, `-i2v`, `-r2v`) or `wan` (`wan3.0-video`). The mode is inferred: reference images -> r2v, first frame -> i2v, otherwise t2v.
-- `duration` is 3-15 seconds; `ratio` examples `16:9`, `9:16`, `1:1`; up to 9 reference images.
+`model` is a video id from the scanned catalog. Omit it and the tool tries `happywan`, then `wan3.0-video`, moving on only when the submission is rejected - a failed poll is never retried, so nothing is billed twice. An id the catalog does not list is rejected once a scan has run; if every candidate fails, the error lists the ids the catalog returned. One id covers every mode: text to video, first frame (optionally with a last frame), and reference to video. The mode is inferred from what is supplied - any reference media -> r2v, a first frame -> i2v, otherwise t2v.
+
+- `duration` is 2-45 seconds, or `-1` for the model's smart duration; `ratio` examples `16:9`, `9:16`, `1:1`, `adaptive`.
+- Reference media follows the model card: up to 50 `reference_image` (local files), up to 10 `reference_video` (http(s) or `oss://` URLs only - the endpoint takes no base64 for video), and up to 10 `reference_audio` (local wav/mp3). `first_frame` and `last_frame` take one image each.
 - `resolution` falls back to the `Video resolution` setting; `auto` sends nothing and the provider default (1080P) applies.
+- `taskType` is `auto` (default), `reference`, `edit` or `extend`. `edit` needs a reference video and forces `ratio: adaptive` with `duration: -1`; `extend` takes reference videos only, and both force `adaptive`.
+- `audio` keeps or drops the generated track (the provider default is on), `returnLastFrame` also saves the clip's last frame as a JPEG beside the video, and `outputFormat` is `mp4` (default) or `mov`.
 
 Video is an async task: the tool submits, polls `/api/v1/tasks/{id}`, then downloads the file to the media directory and returns its path plus the source URL.
 

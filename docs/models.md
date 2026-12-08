@@ -28,7 +28,7 @@ The extension does not hardcode a plan. Which ids exist is decided by `GET /comp
 - `anthropic-messages`: `glm-5`, `glm-5.1`, `kimi-k2.*`, `MiniMax-*`
 - `qwen-images`: `^qwen-image`, `^wan2.7-image`, `^wan2.6-image`, `^z-image`, excluding `*edit*`
 
-Ids containing `image`, `audio`, `video`, `tts`, `asr`, `embed`, `rerank`, `wan`, `omni`, `livetranslate` or `realtime` are never treated as chat models.
+Ids containing `image`, `audio`, `video`, `tts`, `asr`, `embed`, `rerank`, `wan`, `omni`, `livetranslate` or `realtime` are never treated as chat models. Video ids (`happywan`, `wan3.0-video`, and the other vendor families) are recognised by their own pattern and never registered as models either: pi has no video model type, so the video tool reads them from the catalog.
 
 `glm-5` and `glm-5.1` are agent-disabled on `/responses` (`Agent capabilities are not enabled for the current model`), which is why they - and the `kimi-k2` / `MiniMax` group - use the Anthropic wire instead.
 

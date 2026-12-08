@@ -51,7 +51,7 @@ The first start fetches `GET /compatible-mode/v1/models` and stores the catalog 
 
 Which models exist depends on the subscription and region - the live catalog decides. The extension routes each id to a wire:
 
-- **OpenAI Responses:** `qwen*`, `deepseek*`, `glm-5.2`, `glm-5.3`, `kimi-k3*`, `auto`
+- **OpenAI Responses:** `qwen*`, `deepseek*`, `glm-5.2`, `glm-5.3`, `glm-5.4`, `kimi-k3*`, `auto`
 - **Anthropic Messages:** `glm-5`, `glm-5.1`, `kimi-k2.*`, `MiniMax-*`
 - **Image generation:** `qwen-image-*`, `wan2.7-image*`
 
@@ -81,7 +81,7 @@ See [docs/tools.md](docs/tools.md) for the support matrix, parameters and defaul
 
 ## Settings
 
-`/qwen-settings` edits `~/.pi/agent/qwen-token-plan-config.json` without a restart. It covers the quota footer and its cache TTL, hosted and local tool switches, image/video defaults (`Image model`, `Image size`, `Video model`, `Video resolution`), the qwen4 prompt-cache TTL and the catalog sync interval. Unknown keys in the file are preserved.
+`/qwen-settings` edits `~/.pi/agent/qwen-token-plan-config.json` without a restart. It covers the quota footer and its cache TTL, hosted and local tool switches, the image defaults (`Image model`, `Image size`), video on/off and `Video resolution` (the plan has a single video model, so there is nothing to choose), the qwen4 prompt-cache TTL and the catalog sync interval. Unknown keys in the file are preserved.
 
 ## Configuration
 
@@ -101,7 +101,7 @@ See [docs/tools.md](docs/tools.md) for the support matrix, parameters and defaul
 ## Limitations
 
 - Realtime voice (`qwen-audio-3.0-realtime-plus`) is not integrated; it needs a long-lived WebSocket plus microphone and speaker access.
-- Video editing models are not exposed as tools.
+- Video generation only exposes the plan's async video endpoints; portrait animation and the third-party video vendors are not wired up.
 - Prefix continuation (`partial: true`) is a Chat Completions feature; none of the wires this provider uses accept it.
 - Manual prompt-cache breakpoints are not used; qwen4 relies on automatic breakpoints.
 
