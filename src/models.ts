@@ -98,6 +98,13 @@ const NON_CHAT =
 /** Families whose text-to-image route is the sync multimodal endpoint. */
 const IMAGE_FAMILY = /^(qwen-image|wan2\.7-image|wan2\.6-image|z-image)/i;
 
+/**
+ * Video ids. pi has no video model type, so these never become models: the video
+ * tool owns them and reads the list from the scanned catalog.
+ */
+const VIDEO_FAMILY =
+    /^(?:happywan|happyhorse|wan\d[\d.]*-video|kling|vidu|pixverse|minimax-video|emo|animate)/i;
+
 export function isResponsesModel(id: string): boolean {
     if (id === "auto") return true;
     return (
@@ -110,6 +117,10 @@ export function isResponsesModel(id: string): boolean {
 
 export function isImageModel(id: string): boolean {
     return IMAGE_FAMILY.test(id) && !/edit/i.test(id);
+}
+
+export function isVideoModel(id: string): boolean {
+    return VIDEO_FAMILY.test(id) && !/(image|audio|tts|asr)/i.test(id);
 }
 
 export function isChatOnlyModel(id: string): boolean {
@@ -457,6 +468,7 @@ export function buildModels(
     for (const id of ids) {
         if (seen.has(id)) continue;
         const metadata = builtin?.get(id);
+        if (isVideoModel(id)) continue;
         if (isImageModel(id)) {
             seen.add(id);
             models.push(buildImageModel(id, baseUrl));

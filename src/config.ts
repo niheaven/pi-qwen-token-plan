@@ -14,10 +14,8 @@ import {
 } from "./cache.ts";
 import {
     DEFAULT_IMAGE_MODEL,
-    DEFAULT_VIDEO_FAMILY,
     normalizeImageModel,
     normalizeImageSize,
-    normalizeVideoFamily,
     normalizeVideoResolution,
 } from "./media-models.ts";
 
@@ -41,13 +39,12 @@ export type QwenSettings = {
     /** Image description tool for text-only models. */
     vision: boolean;
     imageGeneration: boolean;
+    /** happywan is the plan's only video model, so there is no model choice. */
     videoGeneration: boolean;
     /** Default image model for the tool and image-model calls. */
     imageModel: string;
     /** Default image size; `auto` lets the model pick. */
     imageSize: string;
-    /** Default video family: happyhorse or wan. */
-    videoModel: string;
     /** Default video resolution; `auto` keeps the provider default (1080P). */
     videoResolution: string;
     /** Explicit prompt cache on qwen4 family Responses requests. */
@@ -72,7 +69,6 @@ export const DEFAULT_SETTINGS: QwenSettings = {
     videoGeneration: true,
     imageModel: DEFAULT_IMAGE_MODEL,
     imageSize: "auto",
-    videoModel: DEFAULT_VIDEO_FAMILY,
     videoResolution: "auto",
     promptCache: DEFAULT_PROMPT_CACHE,
     modelSyncHours: 6,
@@ -156,7 +152,6 @@ export function normalizeSettings(raw: unknown): QwenSettings {
         ),
         imageModel: normalizeImageModel(value.imageModel),
         imageSize: normalizeImageSize(value.imageSize),
-        videoModel: normalizeVideoFamily(value.videoModel),
         videoResolution: normalizeVideoResolution(value.videoResolution),
         promptCache: normalizePromptCache(value.promptCache),
         modelSyncHours: numberIn(

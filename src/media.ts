@@ -37,9 +37,21 @@ export type VideoRequest = {
     model: string;
     prompt: string;
     image?: ImageBlock;
+    lastFrame?: ImageBlock;
     references?: ImageBlock[];
-    /** Inferred by the tool; happyhorse uses it to pick t2v/i2v/r2v. */
+    /** Public or oss:// URLs; the endpoint takes no base64 for video. */
+    referenceVideos?: string[];
+    /** Local wav/mp3 paths, sent as base64 data URIs. */
+    referenceAudios?: string[];
+    /** Inferred by the tool from the supplied media. */
     mode?: "t2v" | "i2v" | "r2v";
+    /** happywan task type; auto lets the model pick it from the media. */
+    taskType?: "auto" | "reference" | "edit" | "extend";
+    /** Keep the generated audio track (the provider default is on). */
+    audio?: boolean;
+    /** Also return the clip's last frame as a JPEG. */
+    returnLastFrame?: boolean;
+    outputFormat?: "mp4" | "mov";
     resolution?: string;
     ratio?: string;
     duration?: number;
@@ -54,6 +66,7 @@ export type GeneratedVideo = {
     url: string;
     data: string;
     mimeType: string;
+    lastFrame?: { url: string; data: string };
 };
 
 const REQUEST_TIMEOUT_MS = 120_000;
@@ -282,12 +295,59 @@ export const qwenImagesApi = {
     },
 };
 
+/** The `parameters` object; only the fields a caller asked for are sent. */
+function videoParameters({
+    model,
+    taskType,
+    audio,
+    returnLastFrame,
+    outputFormat,
+    resolution,
+    ratio,
+    duration,
+    seed,
+    watermark,
+}: Pick<
+    VideoRequest,
+    | "model"
+    | "taskType"
+    | "audio"
+    | "returnLastFrame"
+    | "outputFormat"
+    | "resolution"
+    | "ratio"
+    | "duration"
+    | "seed"
+    | "watermark"
+>): Record<string, unknown> {
+    return {
+        ...(taskType ? { reference_task_type: taskType } : {}),
+        ...(audio === undefined ? {} : { audio }),
+        ...(returnLastFrame ? { return_last_frame: true } : {}),
+        ...(outputFormat ? { output_format: outputFormat } : {}),
+        ...(resolution ? { resolution } : {}),
+        ...(ratio ? { ratio } : {}),
+        ...(duration ? { duration } : {}),
+        ...(seed !== undefined ? { seed } : {}),
+        // happywan's card says prompt rewriting is not supported; wan takes it.
+        ...(model.startsWith("happywan") ? {} : { prompt_extend: true }),
+        watermark,
+    };
+}
+
 export function buildVideoBody({
     model,
     prompt,
     image,
+    lastFrame,
     references = [],
+    referenceVideos = [],
+    referenceAudios = [],
     mode,
+    taskType,
+    audio,
+    returnLastFrame,
+    outputFormat,
     resolution,
     ratio,
     duration,
@@ -298,8 +358,15 @@ export function buildVideoBody({
     | "model"
     | "prompt"
     | "image"
+    | "lastFrame"
     | "references"
+    | "referenceVideos"
+    | "referenceAudios"
     | "mode"
+    | "taskType"
+    | "audio"
+    | "returnLastFrame"
+    | "outputFormat"
     | "resolution"
     | "ratio"
     | "duration"
@@ -308,23 +375,39 @@ export function buildVideoBody({
 >): Record<string, unknown> {
     let selected = mode;
     if (!selected) {
-        if (references.length > 0) selected = "r2v";
+        if (
+            references.length > 0 ||
+            referenceVideos.length > 0 ||
+            referenceAudios.length > 0
+        )
+            selected = "r2v";
         else if (image) selected = "i2v";
         else selected = "t2v";
     }
-    let media: { type: string; url: string }[] = [];
+    const media: { type: string; url: string }[] = [];
     if (selected === "r2v") {
-        media = references.map((item) => ({
-            type: "reference_image",
-            url: `data:${item.mimeType};base64,${item.data}`,
-        }));
+        for (const item of references)
+            media.push({
+                type: "reference_image",
+                url: `data:${item.mimeType};base64,${item.data}`,
+            });
+        for (const url of referenceVideos)
+            media.push({ type: "reference_video", url });
+        for (const path of referenceAudios)
+            media.push({
+                type: "reference_audio",
+                url: audioFromFile(path).dataUri,
+            });
     } else if (selected === "i2v" && image) {
-        media = [
-            {
-                type: "first_frame",
-                url: `data:${image.mimeType};base64,${image.data}`,
-            },
-        ];
+        media.push({
+            type: "first_frame",
+            url: `data:${image.mimeType};base64,${image.data}`,
+        });
+        if (lastFrame)
+            media.push({
+                type: "last_frame",
+                url: `data:${lastFrame.mimeType};base64,${lastFrame.data}`,
+            });
     }
     return {
         model,
@@ -332,14 +415,18 @@ export function buildVideoBody({
             prompt,
             ...(media.length > 0 ? { media } : {}),
         },
-        parameters: {
-            ...(resolution ? { resolution } : {}),
-            ...(ratio ? { ratio } : {}),
-            ...(duration ? { duration } : {}),
-            ...(seed !== undefined ? { seed } : {}),
-            prompt_extend: true,
+        parameters: videoParameters({
+            model,
+            taskType,
+            audio,
+            returnLastFrame,
+            outputFormat,
+            resolution,
+            ratio,
+            duration,
+            seed,
             watermark,
-        },
+        }),
     };
 }
 
@@ -378,7 +465,7 @@ async function pollVideo(
     taskId: string,
     initialStatus: string,
     signal: AbortSignal,
-): Promise<string> {
+): Promise<{ url: string; output: Record<string, unknown> }> {
     let status = initialStatus;
     while (
         status !== "SUCCEEDED" &&
@@ -419,8 +506,12 @@ async function pollVideo(
                 : status;
         if (status === "SUCCEEDED") {
             const url = parseVideoUrl(pollPayload);
-            if (url) return url;
-            break;
+            if (!url) break;
+            const polled = (pollPayload as { output?: unknown }).output;
+            return {
+                url,
+                output: (polled ?? {}) as Record<string, unknown>,
+            };
         }
         if (status === "FAILED") {
             const message = (pollPayload as { message?: unknown }).message;
@@ -430,6 +521,47 @@ async function pollVideo(
         }
     }
     throw new Error("video task finished without a video URL");
+}
+
+/** `return_last_frame` answers with a JPEG URL; a failed fetch is not fatal. */
+async function fetchLastFrame(
+    fetchImpl: typeof fetch,
+    url: unknown,
+    wanted: boolean,
+    signal: AbortSignal,
+): Promise<GeneratedVideo["lastFrame"]> {
+    if (!wanted || typeof url !== "string" || !url) return undefined;
+    const frame = await fetchImpl(url, { signal });
+    if (!frame.ok) return undefined;
+    return {
+        url,
+        data: Buffer.from(await frame.arrayBuffer()).toString("base64"),
+    };
+}
+
+/** A rejected submission: cheap to retry on another model, unlike a failed poll. */
+export class VideoSubmitError extends Error {}
+
+/**
+ * Try each model until one accepts the submission. Only a rejected submission
+ * moves on: a failed poll or download would already have been billed.
+ */
+export async function generateVideoWithFallback(
+    request: Omit<VideoRequest, "model">,
+    models: readonly string[],
+): Promise<{ video: GeneratedVideo; model: string }> {
+    let failure: unknown;
+    for (const model of models) {
+        try {
+            return { video: await generateVideo({ ...request, model }), model };
+        } catch (error) {
+            if (!(error instanceof VideoSubmitError)) throw error;
+            failure = error;
+        }
+    }
+    throw failure instanceof Error
+        ? failure
+        : new Error("no video model accepted the request");
 }
 
 export async function generateVideo(
@@ -457,13 +589,13 @@ export async function generateVideo(
     try {
         payload = JSON.parse(text) as Record<string, unknown>;
     } catch {
-        throw new Error(
+        throw new VideoSubmitError(
             `video API returned HTTP ${response.status}: ${text.slice(0, 300)}`,
         );
     }
     if (!response.ok) {
         const message = (payload as { message?: unknown }).message;
-        throw new Error(
+        throw new VideoSubmitError(
             `video API HTTP ${response.status}: ${typeof message === "string" ? message : text.slice(0, 300)}`,
         );
     }
@@ -471,13 +603,13 @@ export async function generateVideo(
         payload as { output?: { task_id?: unknown; task_status?: unknown } }
     ).output;
     const taskId = typeof output?.task_id === "string" ? output.task_id : "";
-    if (!taskId) throw new Error("video API returned no task_id");
+    if (!taskId) throw new VideoSubmitError("video API returned no task_id");
 
     const status =
         typeof output?.task_status === "string"
             ? output.task_status
             : "PENDING";
-    const url = await pollVideo(
+    const polled = await pollVideo(
         fetchImpl,
         root,
         request.apiKey,
@@ -485,16 +617,23 @@ export async function generateVideo(
         status,
         signal,
     );
-    const download = await fetchImpl(url, { signal });
+    const download = await fetchImpl(polled.url, { signal });
     if (!download.ok)
         throw new Error(`video download failed with HTTP ${download.status}`);
     const bytes = Buffer.from(await download.arrayBuffer());
+    const lastFrame = await fetchLastFrame(
+        fetchImpl,
+        polled.output.last_frame_url,
+        request.returnLastFrame === true,
+        signal,
+    );
     return {
         taskId,
-        url,
+        url: polled.url,
         data: bytes.toString("base64"),
         mimeType:
             download.headers.get("content-type")?.split(";")[0] || "video/mp4",
+        ...(lastFrame ? { lastFrame } : {}),
     };
 }
 
@@ -534,6 +673,8 @@ function extensionFor(mimeType: string): string {
     if (mimeType.includes("webp")) return ".webp";
     if (mimeType.includes("gif")) return ".gif";
     if (mimeType.includes("mp4")) return ".mp4";
+    if (mimeType.includes("quicktime") || mimeType.includes("mov"))
+        return ".mov";
     if (mimeType.includes("webm")) return ".webm";
     if (mimeType.includes("mpeg") || mimeType.includes("mp3")) return ".mp3";
     if (mimeType.includes("wav")) return ".wav";

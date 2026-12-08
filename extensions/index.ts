@@ -28,6 +28,7 @@ import {
     type BuiltinMetadata,
     buildModels,
     fetchModelIds,
+    isVideoModel,
 } from "../src/models.ts";
 import { showPanel } from "../src/panel.ts";
 import {
@@ -133,6 +134,8 @@ export default async function register(pi: ExtensionAPI): Promise<void> {
     type Endpoints = ReturnType<typeof endpointsFor>;
     type CatalogState = {
         models: ProviderModelConfig[];
+        /** Video ids from the last scan; pi has no video model type, the tool reads them. */
+        videos: string[];
         at: number;
         persisted: boolean;
         baseUrl: string;
@@ -187,6 +190,7 @@ export default async function register(pi: ExtensionAPI): Promise<void> {
             models: buildModels(seeded.ids, endpoints.openai, catalog, {
                 decision: true,
             }) as ProviderModelConfig[],
+            videos: [],
             at: seeded.at,
             // A catalog seeded from the store is already persisted; a bootstrapped
             // one is not.
@@ -205,6 +209,7 @@ export default async function register(pi: ExtensionAPI): Promise<void> {
             state.models = buildModels(ids, endpoints.openai, catalog, {
                 decision: true,
             }) as ProviderModelConfig[];
+            state.videos = ids.filter((id) => isVideoModel(id));
             state.at = Date.now();
         } catch {
             // Keep an empty catalog; the next refresh can retry.
@@ -224,6 +229,7 @@ export default async function register(pi: ExtensionAPI): Promise<void> {
         if (state) return state;
         const created: CatalogState = {
             models: [],
+            videos: [],
             at: 0,
             persisted: false,
             baseUrl: initialFor(id).openai,
@@ -317,6 +323,7 @@ export default async function register(pi: ExtensionAPI): Promise<void> {
             state.models = buildModels(ids, active.openai, catalog, {
                 decision: true,
             }) as ProviderModelConfig[];
+            state.videos = ids.filter((id) => isVideoModel(id));
             state.at = Date.now();
             state.persisted = await persistCatalog(id, context);
             return state.models;
@@ -576,6 +583,7 @@ export default async function register(pi: ExtensionAPI): Promise<void> {
         activeKey: () => activeKey(),
         mediaRoot,
         baseUrl: () => activeEndpoints().openai,
+        videoModels: () => stateFor(activeProvider).videos,
     });
 
     function trackProvider(ctx: ExtensionContext): void {

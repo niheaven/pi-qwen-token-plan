@@ -4,6 +4,7 @@ import {
     buildDecisionModel,
     buildModels,
     isResponsesModel,
+    isVideoModel,
 } from "../src/models.ts";
 
 test("responses capability follows the family, not the catalog size", () => {
@@ -41,6 +42,17 @@ test("the decision model is a classifier and is opt-in", () => {
         compat: { imageInput: "assets", sendImageOptInHeader: false },
     });
     assert.equal(buildDecisionModel(host).contextWindow, 268_288);
+});
+
+test("video ids never become models", () => {
+    const ids = ["happywan", "wan3.0-video", "wan2.7-image", "qwen3.8-flash"];
+    const built = buildModels(ids).map((model) => model.id);
+    assert.deepEqual(built, ["wan2.7-image", "qwen3.8-flash"]);
+    assert.equal(isVideoModel("happywan"), true);
+    assert.equal(isVideoModel("wan3.0-video"), true);
+    // An image id must not be mistaken for a video because of its prefix.
+    assert.equal(isVideoModel("wan2.7-image"), false);
+    assert.equal(isVideoModel("qwen3.8-flash"), false);
 });
 
 test("display names use the brand casing", () => {

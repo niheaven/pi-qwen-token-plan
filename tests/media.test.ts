@@ -1,12 +1,46 @@
 import assert from "node:assert/strict";
+import { Buffer } from "node:buffer";
 import { test } from "node:test";
 import {
     buildImageBody,
     buildVideoBody,
     dashScopeRoot,
+    generateVideoWithFallback,
     parseImageUrls,
     parseVideoUrl,
 } from "../src/media.ts";
+
+test("happywan reference media maps to the documented types", () => {
+    const body = buildVideoBody({
+        model: "happywan",
+        prompt: "mix the references",
+        mode: "r2v",
+        references: [{ data: "AAAA", mimeType: "image/png" }],
+        referenceVideos: ["https://example.com/a.mp4"],
+    });
+    const media = (body.input as { media: { type: string; url: string }[] })
+        .media;
+    assert.deepEqual(
+        media.map((item) => item.type),
+        ["reference_image", "reference_video"],
+    );
+    assert.equal(media[1]?.url, "https://example.com/a.mp4");
+});
+
+test("a first and a last frame both travel for i2v", () => {
+    const body = buildVideoBody({
+        model: "happywan",
+        prompt: "frame to frame",
+        mode: "i2v",
+        image: { data: "AAAA", mimeType: "image/png" },
+        lastFrame: { data: "BBBB", mimeType: "image/png" },
+    });
+    const media = (body.input as { media: { type: string }[] }).media;
+    assert.deepEqual(
+        media.map((item) => item.type),
+        ["first_frame", "last_frame"],
+    );
+});
 
 test("dashScopeRoot strips the compatible-mode suffix", () => {
     assert.equal(
@@ -158,4 +192,135 @@ test("web_fetch reads the raw web_extractor output", async () => {
         ),
         ["web_search", "web_extractor"],
     );
+});
+
+test("taskType and the output switches reach the parameters", () => {
+    const body = buildVideoBody({
+        model: "happywan",
+        prompt: "extend this clip",
+        mode: "r2v",
+        referenceVideos: ["https://example.com/a.mp4"],
+        taskType: "extend",
+        audio: false,
+        returnLastFrame: true,
+        outputFormat: "mov",
+        ratio: "adaptive",
+        duration: 6,
+    });
+    assert.deepEqual(body.parameters, {
+        reference_task_type: "extend",
+        audio: false,
+        return_last_frame: true,
+        output_format: "mov",
+        ratio: "adaptive",
+        duration: 6,
+        watermark: false,
+    });
+});
+
+test("a requested last frame is downloaded with the video", async () => {
+    const fetchImpl = async (input: string | URL | Request) => {
+        const url = String(input);
+        if (url.endsWith("/video-synthesis"))
+            return new Response(
+                JSON.stringify({
+                    output: { task_id: "task-1", task_status: "PENDING" },
+                }),
+                { status: 200 },
+            );
+        if (url.includes("/api/v1/tasks/"))
+            return new Response(
+                JSON.stringify({
+                    output: {
+                        task_status: "SUCCEEDED",
+                        video_url: "https://example.com/v.mp4",
+                        last_frame_url: "https://example.com/f.jpg",
+                    },
+                }),
+                { status: 200 },
+            );
+        return new Response(Buffer.from(url.endsWith(".jpg") ? "jpg" : "mp4"), {
+            status: 200,
+        });
+    };
+    const result = await generateVideoWithFallback(
+        {
+            root: "https://host",
+            apiKey: "k",
+            prompt: "a ball",
+            returnLastFrame: true,
+            fetchImpl,
+        },
+        ["happywan"],
+    );
+    assert.equal(result.video.lastFrame?.url, "https://example.com/f.jpg");
+    assert.equal(
+        Buffer.from(result.video.lastFrame?.data ?? "", "base64").toString(),
+        "jpg",
+    );
+});
+
+function videoFetch(options: { reject: string; failPoll?: boolean }) {
+    const submitted: string[] = [];
+    const fetchImpl = async (
+        input: string | URL | Request,
+        init?: RequestInit,
+    ) => {
+        const url = String(input);
+        if (url.endsWith("/video-synthesis")) {
+            const body = JSON.parse(String(init?.body)) as { model: string };
+            submitted.push(body.model);
+            if (body.model === options.reject)
+                return new Response(
+                    JSON.stringify({ message: "no such model" }),
+                    {
+                        status: 400,
+                    },
+                );
+            return new Response(
+                JSON.stringify({
+                    output: { task_id: "task-1", task_status: "PENDING" },
+                }),
+                { status: 200 },
+            );
+        }
+        if (url.includes("/api/v1/tasks/"))
+            return new Response(
+                JSON.stringify({
+                    output: options.failPoll
+                        ? { task_status: "FAILED" }
+                        : {
+                              task_status: "SUCCEEDED",
+                              video_url: "https://example.com/v.mp4",
+                          },
+                }),
+                { status: 200 },
+            );
+        return new Response(Buffer.from("mp4"), { status: 200 });
+    };
+    return { submitted, fetchImpl };
+}
+
+test("a rejected video submission falls back to the next model", async () => {
+    const { submitted, fetchImpl } = videoFetch({ reject: "happywan" });
+    const result = await generateVideoWithFallback(
+        { root: "https://host", apiKey: "k", prompt: "a ball", fetchImpl },
+        ["happywan", "wan3.0-video"],
+    );
+    assert.equal(result.model, "wan3.0-video");
+    assert.deepEqual(submitted, ["happywan", "wan3.0-video"]);
+});
+
+test("a failed poll is not retried on another model", async () => {
+    const { submitted, fetchImpl } = videoFetch({
+        reject: "none",
+        failPoll: true,
+    });
+    await assert.rejects(() =>
+        generateVideoWithFallback(
+            { root: "https://host", apiKey: "k", prompt: "a ball", fetchImpl },
+            ["happywan", "wan3.0-video"],
+        ),
+    );
+    assert.deepEqual(submitted, ["happywan"]);
 });

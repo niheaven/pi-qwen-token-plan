@@ -4,7 +4,6 @@ import { DEFAULT_SETTINGS, type QwenSettings } from "./config.ts";
 import {
     IMAGE_MODELS,
     IMAGE_SIZES,
-    VIDEO_FAMILIES,
     VIDEO_RESOLUTIONS,
 } from "./media-models.ts";
 
@@ -201,18 +200,12 @@ function menuEntries(
                     settings.imageSize = value;
                 }),
         },
+        // One video model (happywan), so only its switch and resolution are exposed.
         {
             label: `Video generation: ${settings.videoGeneration ? "on" : "off"}`,
             edit: () =>
                 editChoice(ctx, "Video generation", ["on", "off"], (value) => {
                     settings.videoGeneration = value === "on";
-                }),
-        },
-        {
-            label: `Video model: ${settings.videoModel}`,
-            edit: () =>
-                editChoice(ctx, "Video model", [...VIDEO_FAMILIES], (value) => {
-                    settings.videoModel = value;
                 }),
         },
         {

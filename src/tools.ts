@@ -7,18 +7,14 @@ import {
     describeImage,
     generateImage,
     generateSpeech,
-    generateVideo,
     imageFromFile,
     pdfFromFile,
     saveMedia,
     transcribeAudio,
 } from "./media.ts";
-import {
-    IMAGE_MODELS,
-    resolveVideoSelection,
-    VIDEO_FAMILIES,
-} from "./media-models.ts";
+import { IMAGE_MODELS, VIDEO_MODEL } from "./media-models.ts";
 import { structuredJson } from "./structured.ts";
+import { runVideoTool } from "./video.ts";
 import { webFetch } from "./webfetch.ts";
 
 export type ToolHost = {
@@ -26,6 +22,8 @@ export type ToolHost = {
     activeKey(): string | undefined;
     mediaRoot(): string;
     baseUrl(): string;
+    /** Video ids from the last catalog scan; empty when it has not run. */
+    videoModels(): string[];
 };
 
 type ImageParams = {
@@ -481,31 +479,70 @@ export function registerTools(pi: ExtensionAPI, host: ToolHost): void {
         name: "qwen_video_generate",
         label: "Qwen Video",
         description:
-            "Generate a video with Qwen Token Plan. Choose happyhorse or wan; t2v/i2v/r2v is picked automatically from the supplied image or reference images.",
+            "Generate a video with Qwen Token Plan. Pass prompt only, a first frame, a first and last frame, or reference media; the mode is picked from what is supplied.",
         promptSnippet: "Generate a video with Qwen Token Plan",
         parameters: Type.Object({
             prompt: Type.String({ description: "Video description" }),
             model: Type.Optional(
                 Type.String({
-                    description: `Video family: ${VIDEO_FAMILIES.join(" or ")} (default ${DEFAULT_SETTINGS.videoModel})`,
+                    description: `Video model id from the plan catalog (default ${VIDEO_MODEL})`,
                 }),
             ),
             image: Type.Optional(
                 Type.String({
-                    description: "Optional local first-frame image path (i2v)",
+                    description:
+                        "Optional local first-frame image path (i2v; combine with lastFrame for a first-to-last frame clip)",
+                }),
+            ),
+            lastFrame: Type.Optional(
+                Type.String({
+                    description: "Optional local last-frame image path",
                 }),
             ),
             references: Type.Optional(
                 Type.Array(Type.String(), {
                     description:
-                        "Optional reference image paths (1-9, r2v; takes precedence over image)",
+                        "Optional reference image paths (up to 50, r2v; takes precedence over image)",
                 }),
+            ),
+            referenceVideos: Type.Optional(
+                Type.Array(Type.String(), {
+                    description:
+                        "Optional reference video URLs (http(s) or oss://, up to 10, mp4/mov, 200 MB each; the endpoint takes no base64 here)",
+                }),
+            ),
+            referenceAudios: Type.Optional(
+                Type.Array(Type.String(), {
+                    description:
+                        "Optional local reference audio paths (up to 10, wav/mp3, 15 MB each)",
+                }),
+            ),
+            taskType: Type.Optional(
+                Type.String({
+                    description:
+                        "happywan task type: auto (default), reference, edit or extend. edit and extend force ratio adaptive, and edit forces duration -1.",
+                }),
+            ),
+            audio: Type.Optional(
+                Type.Boolean({
+                    description:
+                        "Keep the generated audio track (default true)",
+                }),
+            ),
+            returnLastFrame: Type.Optional(
+                Type.Boolean({
+                    description: "Also save the clip's last frame as a JPEG",
+                }),
+            ),
+            outputFormat: Type.Optional(
+                Type.String({ description: "mp4 (default) or mov" }),
             ),
             duration: Type.Optional(
                 Type.Number({
-                    description: "Duration in seconds (default 5)",
-                    minimum: 3,
-                    maximum: 15,
+                    description:
+                        "Duration in seconds: happywan takes 2-45, or -1 for its smart duration",
+                    minimum: -1,
+                    maximum: 45,
                 }),
             ),
             resolution: Type.Optional(
@@ -526,84 +563,29 @@ export function registerTools(pi: ExtensionAPI, host: ToolHost): void {
             ),
         }),
         async execute(_toolCallId, params, signal, onUpdate) {
-            if (!host.getSettings().videoGeneration)
-                return toolError(
-                    "Video generation is disabled in /qwen-settings.",
-                );
-            const apiKey = host.activeKey();
-            if (!apiKey)
-                return toolError(
-                    "No Qwen credential. Run /login qwen-token-plan.",
-                );
-            try {
-                const references = (params.references ?? []).map(
-                    (path) => imageFromFile(path).block,
-                );
-                if (references.length > 9)
-                    return toolError(
-                        "At most 9 reference images are supported.",
-                    );
-                const selection = resolveVideoSelection({
-                    family: params.model || host.getSettings().videoModel,
-                    hasImage: Boolean(params.image),
-                    referenceCount: references.length,
-                });
-                onUpdate?.({
-                    content: [
-                        {
-                            type: "text",
-                            text: `Submitting ${selection.model} (${selection.mode})…`,
-                        },
-                    ],
-                    details: {},
-                });
-                const settings = host.getSettings();
-                let resolution = params.resolution;
-                if (!resolution || resolution === "auto") {
-                    resolution =
-                        settings.videoResolution === "auto"
-                            ? undefined
-                            : settings.videoResolution;
-                }
-                const result = await generateVideo({
-                    root: host.mediaRoot(),
-                    apiKey,
-                    model: selection.model,
-                    prompt: params.prompt,
-                    mode: selection.mode,
-                    image: params.image
-                        ? imageFromFile(params.image).block
-                        : undefined,
-                    references: references.length > 0 ? references : undefined,
-                    duration: params.duration,
-                    ...(resolution ? { resolution } : {}),
-                    ratio: params.ratio,
-                    seed: params.seed,
-                    watermark: params.watermark,
-                    signal,
-                });
-                const path = saveMedia(result.data, result.mimeType, "video");
-                return {
-                    content: [
-                        {
-                            type: "text" as const,
-                            text: `Video saved to ${path}\nSource URL: ${result.url}`,
-                        },
-                    ],
-                    details: {
-                        path,
-                        taskId: result.taskId,
-                        url: result.url,
-                        model: selection.model,
-                        mode: selection.mode,
-                        references: references.length,
+            const result = await runVideoTool(host, params, signal, (update) =>
+                onUpdate?.({ ...update, details: {} }),
+            );
+            if ("error" in result) return toolError(result.error);
+            return {
+                content: [
+                    {
+                        type: "text" as const,
+                        text: `Video saved to ${result.path}\nSource URL: ${result.url}${result.lastFramePath ? `\nLast frame saved to ${result.lastFramePath}` : ""}`,
                     },
-                };
-            } catch (error) {
-                return toolError(
-                    error instanceof Error ? error.message : String(error),
-                );
-            }
+                ],
+                details: {
+                    path: result.path,
+                    ...(result.lastFramePath
+                        ? { lastFramePath: result.lastFramePath }
+                        : {}),
+                    taskId: result.taskId,
+                    url: result.url,
+                    model: result.model,
+                    mode: result.mode,
+                    references: result.references,
+                },
+            };
         },
     });
 

@@ -12,12 +12,38 @@ export const IMAGE_MODELS = [
 
 export const DEFAULT_IMAGE_MODEL = "qwen-image-3.0-pro";
 
-export const VIDEO_FAMILIES = ["happyhorse", "wan"] as const;
-export type VideoFamily = (typeof VIDEO_FAMILIES)[number];
-export const DEFAULT_VIDEO_FAMILY: VideoFamily = "happyhorse";
+/** happywan is the plan's one video model: text, first frame, references, extension. */
+export const VIDEO_MODEL = "happywan";
 
-const HAPPYHORSE_VERSION = "happyhorse-1.1";
-const WAN_VIDEO_MODEL = "wan3.0-video";
+/** Its documented clip range; the endpoint rejects anything outside it. */
+export const VIDEO_DURATION = { min: 2, max: 45 } as const;
+
+/** happywan's task types: `auto` picks one from the supplied media. */
+export const VIDEO_TASK_TYPES = [
+    "auto",
+    "reference",
+    "edit",
+    "extend",
+] as const;
+export type VideoTaskType = (typeof VIDEO_TASK_TYPES)[number];
+
+/**
+ * Tried in this order when the caller names no model: happywan first, then the
+ * older wan id, so a plan that dropped one still generates.
+ */
+export const VIDEO_MODEL_PREFERENCE = ["happywan", "wan3.0-video"] as const;
+
+/** Explicit request wins; otherwise the preference list, narrowed to the catalog. */
+export function videoCandidates(
+    requested: string | undefined,
+    available: readonly string[],
+): string[] {
+    const asked = requested?.trim();
+    if (asked) return [asked];
+    const listed = new Set(available);
+    const preferred = VIDEO_MODEL_PREFERENCE.filter((id) => listed.has(id));
+    return preferred.length > 0 ? [...preferred] : [...VIDEO_MODEL_PREFERENCE];
+}
 
 export function normalizeImageModel(value: unknown): string {
     return typeof value === "string" &&
@@ -26,46 +52,28 @@ export function normalizeImageModel(value: unknown): string {
         : DEFAULT_IMAGE_MODEL;
 }
 
-export function normalizeVideoFamily(value: unknown): VideoFamily {
-    return typeof value === "string" &&
-        (VIDEO_FAMILIES as readonly string[]).includes(value)
-        ? (value as VideoFamily)
-        : DEFAULT_VIDEO_FAMILY;
-}
-
 export type VideoMode = "t2v" | "i2v" | "r2v";
 
 export type VideoSelection = {
-    family: VideoFamily;
     model: string;
     mode: VideoMode;
 };
 
 /**
- * Pick t2v/i2v/r2v from the supplied media, then map it to the family's model.
- * Reference images win over a first frame because r2v is the more specific intent.
+ * Pick t2v/i2v/r2v from the supplied media. Reference images win over a first
+ * frame because r2v is the more specific intent.
  */
 export function resolveVideoSelection({
-    family,
     hasImage = false,
     referenceCount = 0,
 }: {
-    family: unknown;
     hasImage?: boolean;
     referenceCount?: number;
 }): VideoSelection {
-    const selected = normalizeVideoFamily(family);
     let mode: VideoMode = "t2v";
     if (referenceCount > 0) mode = "r2v";
     else if (hasImage) mode = "i2v";
-    return {
-        family: selected,
-        mode,
-        model:
-            selected === "wan"
-                ? WAN_VIDEO_MODEL
-                : `${HAPPYHORSE_VERSION}-${mode}`,
-    };
+    return { model: VIDEO_MODEL, mode };
 }
 
 /** Image sizes offered by the plan docs; `auto` lets the model choose. */
