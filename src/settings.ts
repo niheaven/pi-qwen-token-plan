@@ -4,6 +4,7 @@ import { DEFAULT_SETTINGS, type QwenSettings } from "./config.ts";
 import {
     IMAGE_MODELS,
     IMAGE_SIZES,
+    VIDEO_MODEL_PREFERENCE,
     VIDEO_RESOLUTIONS,
 } from "./media-models.ts";
 
@@ -13,11 +14,19 @@ export type SettingsHost = {
     persistSettings(): void;
     updateStatus(ctx: ExtensionCommandContext, force?: boolean): Promise<void>;
     modelCount(): number;
+    /** Video ids from the last catalog scan; empty before the first scan. */
+    videoModels(): string[];
     /** Live team seat names from the quota API. */
     listSeats(force?: boolean): Promise<string[]>;
 };
 
 type MenuEntry = { label: string; edit(): Promise<boolean> };
+
+/** The models the last scan found, or the documented order before one ran. */
+function videoChoices(host: SettingsHost): string[] {
+    const scanned = host.videoModels();
+    return scanned.length > 0 ? scanned : [...VIDEO_MODEL_PREFERENCE];
+}
 
 async function editChoice(
     ctx: ExtensionCommandContext,
@@ -200,7 +209,13 @@ function menuEntries(
                     settings.imageSize = value;
                 }),
         },
-        // One video model (happywan), so only its switch and resolution are exposed.
+        {
+            label: `Video model: ${settings.videoModel}`,
+            edit: () =>
+                editChoice(ctx, "Video model", videoChoices(host), (value) => {
+                    settings.videoModel = value;
+                }),
+        },
         {
             label: `Video generation: ${settings.videoGeneration ? "on" : "off"}`,
             edit: () =>

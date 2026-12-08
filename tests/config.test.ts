@@ -25,6 +25,7 @@ test("settings normalize bad values to defaults", () => {
     assert.equal(value.modelSyncHours, 0);
     assert.equal(value.imageModel, "qwen-image-3.0-pro");
     assert.equal(value.imageSize, "auto");
+    assert.equal(value.videoModel, "happywan");
     assert.equal(value.videoResolution, "auto");
     assert.equal(value.promptCache, "5m");
     const media = normalizeSettings({
@@ -36,6 +37,14 @@ test("settings normalize bad values to defaults", () => {
     assert.equal(media.imageModel, "wan2.7-image");
     assert.equal(media.imageSize, "1328*1328");
     assert.equal(media.videoResolution, "1080P");
+    assert.equal(
+        normalizeSettings({ videoModel: "wan3.0-video" }).videoModel,
+        "wan3.0-video",
+    );
+    assert.equal(
+        normalizeSettings({ videoModel: "  " }).videoModel,
+        "happywan",
+    );
     assert.equal(media.promptCache, "1h");
     assert.equal(normalizeSettings({ promptCache: "1h" }).promptCache, "1h");
     assert.equal(normalizeSettings({ imageSize: "huge" }).imageSize, "auto");

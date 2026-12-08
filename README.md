@@ -81,7 +81,7 @@ See [docs/tools.md](docs/tools.md) for the support matrix, parameters and defaul
 
 ## Settings
 
-`/qwen-settings` edits `~/.pi/agent/qwen-token-plan-config.json` without a restart. It covers the quota footer and its cache TTL, hosted and local tool switches, the image defaults (`Image model`, `Image size`), video on/off and `Video resolution` (the tool picks the video model from the scanned catalog, so there is no separate picker), the qwen4 prompt-cache TTL and the catalog sync interval. Unknown keys in the file are preserved.
+`/qwen-settings` edits `~/.pi/agent/qwen-token-plan-config.json` without a restart. It covers the quota footer and its cache TTL, hosted and local tool switches, the image defaults (`Image model`, `Image size`), the video defaults (`Video model`, `Video generation`, `Video resolution`), the qwen4 prompt-cache TTL and the catalog sync interval. Unknown keys in the file are preserved.
 
 ## Configuration
 

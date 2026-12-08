@@ -16,7 +16,9 @@ import {
     DEFAULT_IMAGE_MODEL,
     normalizeImageModel,
     normalizeImageSize,
+    normalizeVideoModel,
     normalizeVideoResolution,
+    VIDEO_MODEL,
 } from "./media-models.ts";
 
 export type QwenSettings = {
@@ -39,8 +41,9 @@ export type QwenSettings = {
     /** Image description tool for text-only models. */
     vision: boolean;
     imageGeneration: boolean;
-    /** happywan is the plan's only video model, so there is no model choice. */
     videoGeneration: boolean;
+    /** Video model id; the tool falls back to happywan when the plan rejects it. */
+    videoModel: string;
     /** Default image model for the tool and image-model calls. */
     imageModel: string;
     /** Default image size; `auto` lets the model pick. */
@@ -67,6 +70,7 @@ export const DEFAULT_SETTINGS: QwenSettings = {
     vision: true,
     imageGeneration: true,
     videoGeneration: true,
+    videoModel: VIDEO_MODEL,
     imageModel: DEFAULT_IMAGE_MODEL,
     imageSize: "auto",
     videoResolution: "auto",
@@ -150,6 +154,7 @@ export function normalizeSettings(raw: unknown): QwenSettings {
             value.videoGeneration,
             DEFAULT_SETTINGS.videoGeneration,
         ),
+        videoModel: normalizeVideoModel(value.videoModel),
         imageModel: normalizeImageModel(value.imageModel),
         imageSize: normalizeImageSize(value.imageSize),
         videoResolution: normalizeVideoResolution(value.videoResolution),

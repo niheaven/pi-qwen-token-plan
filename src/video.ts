@@ -157,7 +157,8 @@ export async function runVideoTool(
     const referenceVideos = params.referenceVideos ?? [];
     const referenceAudios = params.referenceAudios ?? [];
 
-    const target = readTarget(host, params.model?.trim());
+    const asked = params.model?.trim() || host.getSettings().videoModel;
+    const target = readTarget(host, asked);
     if ("error" in target) return target;
     const { videoIds, candidates } = target;
 

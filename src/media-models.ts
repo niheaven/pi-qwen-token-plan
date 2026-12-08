@@ -33,6 +33,13 @@ export type VideoTaskType = (typeof VIDEO_TASK_TYPES)[number];
  */
 export const VIDEO_MODEL_PREFERENCE = ["happywan", "wan3.0-video"] as const;
 
+/** A stored model id; anything blank falls back to the default. */
+export function normalizeVideoModel(value: unknown): string {
+    return typeof value === "string" && value.trim()
+        ? value.trim()
+        : VIDEO_MODEL;
+}
+
 /** Explicit request wins; otherwise the preference list, narrowed to the catalog. */
 export function videoCandidates(
     requested: string | undefined,

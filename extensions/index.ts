@@ -521,6 +521,7 @@ export default async function register(pi: ExtensionAPI): Promise<void> {
                 persistSettings: persist,
                 updateStatus,
                 modelCount: () => stateFor(activeProvider).models.length,
+                videoModels: () => stateFor(activeProvider).videos,
                 listSeats: async (force) => {
                     const report = await getQuota(force);
                     return report.seats.map((seat) => seat.name);
