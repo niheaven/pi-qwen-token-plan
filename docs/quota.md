@@ -1,6 +1,6 @@
 # Quota
 
-`/qwen-quota` renders a report, and the footer keeps a one-line summary. Both come from the same fetch, cached in memory: 5 minutes on success, 10 seconds on failure. `/qwen-quota refresh` bypasses the cache.
+`/qwen-quota` renders a report, and the footer keeps a one-line summary. Both come from the same fetch, cached in memory: 5 minutes on success, 10 seconds on failure. `/qwen-quota refresh` bypasses the cache. The footer is re-applied once a minute while a session is open, so its countdown moves even when no turn ends; the numbers themselves refresh only when the cache expires, at session start, on a model change, or when a setting is edited.
 
 The report opens as a panel sized to its own content (`Esc` or `Enter` closes it) and falls back to a notification when there is no terminal to draw over. There is no single usage endpoint, and no token-count API at all. Credits are not derived from tokens, so the report shows percentages and reset times rather than an estimate.
 
