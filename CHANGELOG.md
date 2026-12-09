@@ -4,6 +4,14 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the version follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] - 2026-12-10
+
+### Added
+
+- `kimi-k3.1-pro`: 1M context and 1M output, text and image input, on the
+  Responses wire with the hosted web tools, and the full reasoning-effort scale
+  (`none` stops thinking).
+
 ## [0.2.0] - 2026-12-09
 
 ### Added
