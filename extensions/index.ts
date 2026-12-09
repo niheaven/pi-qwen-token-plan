@@ -47,6 +47,8 @@ import { registerTools } from "../src/tools.ts";
 const STATUS_KEY = "qwen-quota";
 /** A failed probe is retried soon; a successful one is cached for the refresh TTL. */
 const QUOTA_RETRY_TTL_MS = 10_000;
+/** Re-applies the footer while a session is open; the fetch itself respects the TTL. */
+const QUOTA_TICK_MS = 60_000;
 
 /** Pi's built-in Qwen Token Plan catalogs, used as the metadata source. */
 function builtinCatalog(): Map<string, BuiltinMetadata> {
@@ -383,6 +385,7 @@ export default async function register(pi: ExtensionAPI): Promise<void> {
     // Last report with data, kept so a transient probe failure does not replace
     // the footer with an error line.
     const quotaLastGood = new Map<string, QuotaReport>();
+    let quotaTicker: ReturnType<typeof setInterval> | undefined;
 
     function hasQuotaData(report: QuotaReport): boolean {
         return report.windows.length > 0 || report.seats.length > 0;
@@ -417,6 +420,19 @@ export default async function register(pi: ExtensionAPI): Promise<void> {
         } finally {
             quotaInFlight.delete(provider);
         }
+    }
+
+    /** Without this the footer only moves when a turn ends or the model changes. */
+    function startQuotaTicker(ctx: ExtensionContext): void {
+        stopQuotaTicker();
+        quotaTicker = setInterval(() => void updateStatus(ctx), QUOTA_TICK_MS);
+        quotaTicker.unref?.();
+    }
+
+    function stopQuotaTicker(): void {
+        if (quotaTicker === undefined) return;
+        clearInterval(quotaTicker);
+        quotaTicker = undefined;
     }
 
     function safeStatus(
@@ -596,6 +612,10 @@ export default async function register(pi: ExtensionAPI): Promise<void> {
     pi.on("session_start", (_event, ctx) => {
         trackProvider(ctx);
         void updateStatus(ctx);
+        startQuotaTicker(ctx);
+    });
+    pi.on("session_shutdown", () => {
+        stopQuotaTicker();
     });
     pi.on("model_select", (_event, ctx) => {
         trackProvider(ctx);
