@@ -16,6 +16,7 @@ test("responses capability follows the family, not the catalog size", () => {
     assert.equal(isResponsesModel("glm-5.3"), true);
     assert.equal(isResponsesModel("glm-5.4"), true);
     assert.equal(isResponsesModel("kimi-k2.5"), false);
+    assert.equal(isResponsesModel("kimi-k3.1-pro"), true);
     assert.equal(isResponsesModel("qwen-image-2.0"), false);
     assert.equal(isResponsesModel("auto"), true);
 });
@@ -53,6 +54,19 @@ test("video ids never become models", () => {
     // An image id must not be mistaken for a video because of its prefix.
     assert.equal(isVideoModel("wan2.7-image"), false);
     assert.equal(isVideoModel("qwen3.8-flash"), false);
+});
+
+test("kimi-k3.1-pro keeps its documented window and full effort scale", () => {
+    const [model] = buildModels([
+        "kimi-k3.1-pro",
+    ]) as import("../src/models.ts").ModelConfig[];
+    assert.equal(model.api, "openai-responses");
+    assert.equal(model.contextWindow, 1_048_576);
+    assert.equal(model.maxTokens, 1_048_576);
+    assert.deepEqual(model.input, ["text", "image"]);
+    // Probed: every effort answers, and `none` stops the model thinking.
+    assert.equal(model.thinkingLevelMap?.high, "high");
+    assert.equal(model.thinkingLevelMap?.off, null);
 });
 
 test("display names use the brand casing", () => {

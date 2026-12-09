@@ -332,6 +332,14 @@ const KNOWN = {
         levels: ALL_LEVELS,
         image: true,
     },
+    // kimi-k3.1-pro takes every effort value; probed: `none` returns no reasoning
+    // item and 0 reasoning tokens, the rest think. Window and output are both 1M.
+    "kimi-k3.1-pro": {
+        contextWindow: 1_048_576,
+        maxTokens: 1_048_576,
+        levels: ALL_LEVELS,
+        image: true,
+    },
     "kimi-k2.7-code": {
         contextWindow: 262_144,
         maxTokens: 262_144,
