@@ -28,8 +28,6 @@ export type QwenSettings = {
         /** How many quota lines the footer shows (1-3). */
         windows: number;
         refreshMinutes: number;
-        /** Show a colored usage bar in the footer. */
-        bar: boolean;
         /** Comma-separated team-seat names; empty shows every seat. */
         seatFilter: string;
     };
@@ -61,7 +59,6 @@ export const DEFAULT_SETTINGS: QwenSettings = {
         show: true,
         windows: 2,
         refreshMinutes: 5,
-        bar: false,
         seatFilter: "",
     },
     hostedTools: true,
@@ -136,7 +133,6 @@ export function normalizeSettings(raw: unknown): QwenSettings {
                 1,
                 1440,
             ),
-            bar: booleanOr(quota.bar, DEFAULT_SETTINGS.quota.bar),
             seatFilter:
                 typeof quota.seatFilter === "string"
                     ? quota.seatFilter.trim().slice(0, 200)

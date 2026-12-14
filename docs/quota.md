@@ -38,6 +38,6 @@ The console gateway target is taken from `console_region` / `console_site` in th
 - The leading glyph follows the _lowest_ remaining percentage: `●` at 75%+, `◕` at 50%+, `◑` at 25%+, `◔` above zero, `○` at zero. Without percentages it falls back to `◔`.
 - Team seats are listed side by side rather than collapsed into a worst-case number.
 - The trailing `· <countdown>` is the nearest reset across the shown windows or seats.
-- `Quota bar` replaces each percentage with a ten-cell colored bar (green at 50%+ left, yellow at 20%+, red below). It is skipped when `NO_COLOR` or `TERM=dumb` is set.
+- Every figure carries a ten-cell bar (green at 50%+ left, yellow at 20%+, red below) in the footer and in the panel rows. There is no switch: a terminal that takes no colours (`NO_COLOR` or `TERM=dumb`) gets the same cells without the escapes, so the columns never shift.
 - `Quota footer lines` limits how many quota lines are shown (1-3); it never changes which periods the API returns.
 - `Team seats` stores a comma-separated, case-insensitive substring filter, so `team` matches `team-a`. A filter matching nothing falls back to every seat instead of blanking the footer.

@@ -460,7 +460,6 @@ export default async function register(pi: ExtensionAPI): Promise<void> {
                 now: Date.now(),
                 windows: settings.quota.windows,
                 seatFilter: settings.quota.seatFilter,
-                bar: settings.quota.bar,
             }),
         );
     }

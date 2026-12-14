@@ -150,13 +150,6 @@ function menuEntries(
                 ),
         },
         {
-            label: `Quota bar: ${settings.quota.bar ? "on" : "off"}`,
-            edit: () =>
-                editChoice(ctx, "Quota bar", ["on", "off"], (value) => {
-                    settings.quota.bar = value === "on";
-                }),
-        },
-        {
             label: `Team seats: ${settings.quota.seatFilter || "all seats"}`,
             edit: () => pickSeats(ctx, host, settings),
         },
@@ -314,7 +307,7 @@ export async function settingsMenu(
 
         host.persistSettings();
         // A seat picker already refreshed its data; re-render from the cache.
-        if (choice.startsWith("Quota bar") || choice.startsWith("Team seats")) {
+        if (choice.startsWith("Team seats")) {
             void host.updateStatus(ctx, false);
         } else if (choice.startsWith("Quota")) {
             void host.updateStatus(ctx, true);

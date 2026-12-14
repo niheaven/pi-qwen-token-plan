@@ -16,6 +16,13 @@ import {
     windowLabel,
 } from "../src/quota.ts";
 
+/** SGR escapes, matched without a literal control character in the source. */
+const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
+
+/** Footer text without the colour escapes and the bar cells. */
+const plain = (value: string | undefined): string =>
+    (value ?? "").replace(ANSI, "").replace(/[█░]+ /g, "");
+
 test("token-plan percentages are used fractions", () => {
     const windows = parseUsageWindows({
         data: {
@@ -92,7 +99,11 @@ test("status text prefers the two nearest windows", () => {
         seats: [],
         errors: [],
     };
-    assert.equal(statusText(report, { now: 0 }), "◕ 5h 82% 1w 64% · now");
+    // Each window carries its coloured bar, so compare the plain text.
+    assert.equal(
+        plain(statusText(report, { now: 0 })),
+        "◕ 5h 82% 1w 64% · now",
+    );
 });
 
 test("footer icon follows the lowest remaining percentage", () => {
@@ -146,29 +157,34 @@ test("seat filter narrows the footer and keeps the seat name", () => {
         ],
         errors: [],
     };
+    // Every seat figure carries the coloured bar, so compare the plain text.
+    assert.ok(
+        (statusText(report, { now: 0, seatFilter: "beta" }) ?? "").includes(
+            "\u001b[32m",
+        ),
+    );
     assert.equal(
-        statusText(report, { now: 0, seatFilter: "beta" }),
+        plain(statusText(report, { now: 0, seatFilter: "beta" })),
         "● beta 88%",
     );
     assert.equal(
-        statusText(report, { now: 0, seatFilter: "beta,alp" }),
+        plain(statusText(report, { now: 0, seatFilter: "beta,alp" })),
         "● alpha 94% · beta 88%",
     );
     assert.equal(
-        statusText(report, { now: 0, seatFilter: "missing" }),
+        plain(statusText(report, { now: 0, seatFilter: "missing" })),
         "● alpha 94% · beta 88%",
     );
 });
 
-test("usage draws a colored bar only when enabled", () => {
+test("usage always draws the colored bar", () => {
     const ESC = "\u001b[";
-    assert.equal(usage(82), "82%");
     assert.equal(
-        usage(82, true),
+        usage(82),
         `${ESC}32m${"█".repeat(8)}${ESC}39m${"░".repeat(2)} 82%`,
     );
-    assert.ok(usage(30, true).startsWith(`${ESC}33m${"█".repeat(3)}`));
-    assert.ok(usage(5, true).startsWith(`${ESC}31m█`));
+    assert.ok(usage(30).startsWith(`${ESC}33m${"█".repeat(3)}`));
+    assert.ok(usage(5).startsWith(`${ESC}31m█`));
 });
 
 test("the footer bar follows the seat selection", () => {
@@ -182,18 +198,9 @@ test("the footer bar follows the seat selection", () => {
         ],
         errors: [],
     };
-    assert.ok(
-        statusText(report, {
-            now: 0,
-            seatFilter: "etfpub",
-            bar: true,
-        })?.endsWith("90%"),
-    );
-    assert.ok(
-        !(statusText(report, { now: 0, seatFilter: "etfpub" }) ?? "").includes(
-            "\u001b[",
-        ),
-    );
+    const footer = statusText(report, { now: 0, seatFilter: "etfpub" }) ?? "";
+    assert.ok(footer.endsWith("90%"), footer);
+    assert.ok(footer.includes("\u001b[32m"), footer);
 });
 
 const BASE_URL = "https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1";

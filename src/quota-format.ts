@@ -22,7 +22,8 @@ export function countdown(
 }
 
 const BAR_WIDTH = 10;
-const NO_COLOR = Boolean(process.env.NO_COLOR || process.env.TERM === "dumb");
+/** A terminal that takes no colours still gets the cells, just uncoloured. */
+const COLOR = !(process.env.NO_COLOR || process.env.TERM === "dumb");
 
 /** Filled circle follows the lowest remaining percentage in the footer. */
 function gauge(percent: number | undefined): string {
@@ -34,22 +35,29 @@ function gauge(percent: number | undefined): string {
     return "○";
 }
 
-/** Green at 50%+ remaining, yellow at 20%+, red below. */
-function bar(percent: number): string {
-    const filled = Math.round(
-        (Math.min(100, Math.max(0, percent)) / 100) * BAR_WIDTH,
-    );
-    let color = 31;
-    if (percent >= 50) color = 32;
-    else if (percent >= 20) color = 33;
+/**
+ * Ten cells: green at 50%+ remaining, yellow at 20%+, red below. Colours are
+ * SGR escapes, which `visibleWidth` measures as zero width; a terminal that
+ * takes none (`NO_COLOR`, `TERM=dumb`) gets the same cells uncoloured.
+ */
+function bar(percent: number | undefined): string {
+    const filled =
+        percent === undefined
+            ? 0
+            : Math.round(
+                  (Math.min(100, Math.max(0, percent)) / 100) * BAR_WIDTH,
+              );
     const empty = "░".repeat(BAR_WIDTH - filled);
-    return `\x1b[${color}m${"█".repeat(filled)}\x1b[39m${empty}`;
+    if (!COLOR) return `${"█".repeat(filled)}${empty}`;
+    let sgr = 31;
+    if (percent !== undefined && percent >= 50) sgr = 32;
+    else if (percent !== undefined && percent >= 20) sgr = 33;
+    return `\x1b[${sgr}m${"█".repeat(filled)}\x1b[39m${empty}`;
 }
 
-/** `82%`, or a colored bar followed by the percentage when `barEnabled`. */
-export function usage(percent: number, barEnabled = false): string {
+/** A colored (or monochrome) bar followed by the percentage, everywhere. */
+export function usage(percent: number): string {
     const rounded = `${Math.round(percent)}%`;
-    if (!barEnabled || NO_COLOR) return rounded;
     return `${bar(percent)} ${rounded}`;
 }
 
@@ -57,7 +65,6 @@ export type StatusOptions = {
     now?: number;
     windows?: number;
     seatFilter?: string;
-    bar?: boolean;
 };
 
 function lowestRemaining(values: (number | undefined)[]): number | undefined {
@@ -90,11 +97,10 @@ function windowsFooter(
     options: StatusOptions,
 ): string | undefined {
     if (report.windows.length === 0) return undefined;
-    const { now = Date.now(), windows = 2, bar: barEnabled = false } = options;
+    const { now = Date.now(), windows = 2 } = options;
     const shown = report.windows.slice(0, Math.max(1, Math.min(3, windows)));
     const parts = shown.map(
-        (window) =>
-            `${windowLabel(window)} ${usage(window.percentRemaining, barEnabled)}`,
+        (window) => `${windowLabel(window)} ${usage(window.percentRemaining)}`,
     );
     const reset = countdown(report.windows[0]?.resetsAt, now);
     const icon = gauge(
@@ -121,11 +127,7 @@ function seatsFooter(
     options: StatusOptions,
 ): string | undefined {
     if (report.seats.length === 0) return undefined;
-    const {
-        now = Date.now(),
-        seatFilter = "",
-        bar: barEnabled = false,
-    } = options;
+    const { now = Date.now(), seatFilter = "" } = options;
     const seats = matchingSeats(report.seats, seatFilter);
     const reset = nearestReset(
         seats.map((seat) => seat.resetsAt),
@@ -136,7 +138,7 @@ function seatsFooter(
             seat.name,
             ...(seat.percentRemaining === undefined
                 ? []
-                : [usage(seat.percentRemaining, barEnabled)]),
+                : [usage(seat.percentRemaining)]),
         ].join(" "),
     );
     const icon = gauge(
@@ -147,8 +149,8 @@ function seatsFooter(
 
 /**
  * Compact footer text. `seatFilter` is a comma-separated list of seat names
- * (case-insensitive substring); empty shows every seat. `bar` draws a colored
- * usage bar, skipped when the terminal asks for no colors.
+ * (case-insensitive substring); empty shows every seat. Each figure carries a
+ * colored bar, which falls back to plain cells without terminal colours.
  */
 export function statusText(
     report: QuotaReport,
@@ -171,7 +173,7 @@ export function quotaTitle(report: QuotaReport): string {
     return plans.length > 1 ? `${base} (${plans.join(", ")})` : base;
 }
 
-/** Monochrome bar, so a panel can draw it without colour codes. */
+/** Monochrome bar: the token report's context row, which has no colour coding. */
 export function plainBar(percent: number | undefined): string {
     const share =
         percent === undefined
@@ -192,7 +194,7 @@ function row(
     const pct =
         percent === undefined ? " --" : `${Math.round(percent)}%`.padStart(3);
     const tail = reset ? ` · ${reset}` : "";
-    return `${icon} ${label.padEnd(16)} ${plainBar(percent)} ${pct}${detail}${tail}`.trimEnd();
+    return `${icon} ${label.padEnd(16)} ${bar(percent)} ${pct}${detail}${tail}`.trimEnd();
 }
 
 /**

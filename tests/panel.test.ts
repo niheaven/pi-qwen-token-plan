@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { visibleWidth } from "@earendil-works/pi-tui";
-import { Panel } from "../src/panel.ts";
+import { Panel, showPanel } from "../src/panel.ts";
 
 /** Colourless stand-in: the frame's geometry must not depend on the theme. */
 const theme = {
@@ -20,12 +20,13 @@ test("the panel frames every line to the width it is given", () => {
         () => {},
     );
     const lines = panel.render(40);
-    assert.equal(lines.length, 7);
+    // title, one line per content row, a hint and the bottom rule.
+    assert.equal(lines.length, 5);
     for (const line of lines) assert.equal(visibleWidth(line), 40);
     assert.match(lines[0] ?? "", /^╭─ Qwen Token Plan seats /);
     assert.match(lines.at(-1) ?? "", /^╰─+╯$/);
     assert.ok(
-        (lines[3] ?? "").includes("…"),
+        (lines[2] ?? "").includes("…"),
         "the overlong line is clipped, not wrapped",
     );
 });
@@ -39,4 +40,14 @@ test("escape, enter and q all close the panel", () => {
         panel.handleInput(key);
         assert.equal(closed, true, `${JSON.stringify(key)} closes`);
     }
+});
+
+test("prints the lines when there is no TUI", async () => {
+    const seen: string[] = [];
+    const ctx = {
+        hasUI: false,
+        ui: { notify: (text: string) => seen.push(text) },
+    } as unknown as Parameters<typeof showPanel>[0];
+    await showPanel(ctx, { title: "Qwen quota", lines: ["one", "two"] });
+    assert.deepEqual(seen, ["Qwen quota\none\ntwo"]);
 });

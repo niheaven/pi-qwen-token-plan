@@ -11,7 +11,6 @@ test("settings normalize bad values to defaults", () => {
             windows: 9,
             refreshMinutes: 0,
             seatFilter: "  team  ",
-            bar: true,
         },
         hostedTools: false,
         modelSyncHours: -5,
@@ -20,7 +19,6 @@ test("settings normalize bad values to defaults", () => {
     assert.equal(value.quota.windows, 3);
     assert.equal(value.quota.refreshMinutes, 1);
     assert.equal(value.quota.seatFilter, "team");
-    assert.equal(value.quota.bar, true);
     assert.equal(value.hostedTools, false);
     assert.equal(value.modelSyncHours, 0);
     assert.equal(value.imageModel, "qwen-image-3.0-pro");

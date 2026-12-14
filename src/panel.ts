@@ -1,7 +1,4 @@
-import type {
-    ExtensionCommandContext,
-    Theme,
-} from "@earendil-works/pi-coding-agent";
+import type { ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
 import {
     type Component,
     matchesKey,
@@ -9,6 +6,12 @@ import {
 } from "@earendil-works/pi-tui";
 
 const HINT = "Esc or Enter closes";
+
+/** The few theme methods this panel uses; ui.custom's theme widens to TUI's own. */
+type ThemeLike = {
+    bold(text: string): string;
+    fg(color: "accent" | "dim", text: string): string;
+};
 
 function clip(text: string, width: number): string {
     if (visibleWidth(text) <= width) return text;
@@ -33,21 +36,21 @@ function rule(width: number, lead: string, corner: string): string {
 }
 
 /**
- * A read-only overlay: a titled box around a few lines of text. Scrollback is
- * not needed for what the commands show, so there is no viewport to drive.
+ * A read-only overlay: a titled box around a few lines of text. Scrollback is not
+ * needed for what the commands show, so there is no viewport to drive.
  */
 export class Panel implements Component {
     readonly capturesViewportInput = true;
 
     private readonly title: string;
     private readonly lines: readonly string[];
-    private readonly theme: Theme;
+    private readonly theme: ThemeLike;
     private readonly close: () => void;
 
     constructor(
         title: string,
         lines: readonly string[],
-        theme: Theme,
+        theme: ThemeLike,
         close: () => void,
     ) {
         this.title = title;
@@ -74,54 +77,23 @@ export class Panel implements Component {
         const top = `╭─ ${this.theme.bold(this.theme.fg("accent", this.title))} ${"─".repeat(Math.max(0, width - 5 - labelWidth))}╮`;
         const body = this.lines.map((line) => `│ ${pad(line, inner - 2)} │`);
         const hint = `│ ${pad(this.theme.fg("dim", HINT), inner - 2)} │`;
-        return [
-            top,
-            `│ ${" ".repeat(Math.max(0, inner - 2))} │`,
-            ...body,
-            `│ ${" ".repeat(Math.max(0, inner - 2))} │`,
-            hint,
-            rule(width, "╰", "╯"),
-        ];
+        return [top, ...body, hint, rule(width, "╰", "╯")];
     }
 }
 
-export type PanelContent = { title: string; lines: readonly string[] };
-
-/** Content width plus the frame, clamped so a short report stays a short box. */
-function panelWidth(content: PanelContent): number {
-    const widest = content.lines.reduce(
-        (max, line) => Math.max(max, visibleWidth(line)),
-        visibleWidth(content.title),
-    );
-    return Math.min(78, Math.max(30, widest + 4));
-}
-
-/**
- * Show a read-only panel, or fall back to a notification outside the TUI
- * (`--print`, RPC): an overlay needs a terminal it can draw over.
- */
 export async function showPanel(
     ctx: ExtensionCommandContext,
-    content: PanelContent,
+    input: { title: string; lines: readonly string[] },
 ): Promise<void> {
-    const mode = (ctx as { mode?: string }).mode;
-    if (typeof ctx.ui?.custom !== "function" || (mode && mode !== "tui")) {
-        ctx.ui.notify([content.title, ...content.lines].join("\n"), "info");
+    if (!ctx.hasUI) {
+        // No terminal to draw over: print the same lines as a notice.
+        ctx.ui.notify([input.title, ...input.lines].join("\n"), "info");
         return;
     }
-    await ctx.ui.custom<void>(
-        (_tui, theme, _keys, done) =>
-            new Panel(content.title, content.lines, theme, () =>
-                done(undefined),
-            ),
-        {
-            overlay: true,
-            overlayOptions: {
-                anchor: "center",
-                width: panelWidth(content),
-                maxHeight: "80%",
-                margin: 1,
-            },
-        },
-    );
+    await ctx.ui.custom<void>((_tui, theme, _keybindings, done) => {
+        const panel = new Panel(input.title, input.lines, theme, () =>
+            done(undefined),
+        );
+        return panel;
+    });
 }
