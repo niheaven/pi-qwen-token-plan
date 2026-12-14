@@ -4,6 +4,21 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the version follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.2] - 2026-12-14
+
+### Changed
+
+- Every quota figure now carries the ten-cell bar, in the footer and in the panel
+  rows: coloured when the terminal takes colours, plain cells under `NO_COLOR`
+  or `TERM=dumb`, so the columns never shift. The `Quota bar` setting is gone.
+- The quota and token panels no longer size themselves, drop their spacer rows,
+  and open in the editor area instead of as a centred overlay.
+
+### Fixed
+
+- `/qwen-quota` and `/qwen-tokens` print their lines as a notice when there is no
+  TUI (`-p`, RPC) instead of returning silently.
+
 ## [0.2.1] - 2026-12-10
 
 ### Added
