@@ -1,0 +1,70 @@
+name: Dependabot autofix
+
+# A dependency bump can change a formatter or a tool's config schema, and the
+# bump itself cannot know about that. This runs the Biome migration and the
+# formatter on the PR branch and commits the result, so CI sees a branch that
+# already passes.
+#
+# The push needs a token of its own: pushes made with GITHUB_TOKEN do not start
+# workflows, so the PR's CI would never re-run. Add a fine-grained PAT with
+# contents: write as the Dependabot secret AUTOFIX_TOKEN.
+
+on:
+    pull_request_target:
+        types: [opened, synchronize, reopened]
+
+permissions:
+    contents: read
+
+jobs:
+    autofix:
+        if: github.actor == 'dependabot[bot]'
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        steps:
+            - name: Check the token
+              id: token
+              env:
+                  TOKEN: ${{ secrets.AUTOFIX_TOKEN }}
+              run: |
+                  if [ -z "$TOKEN" ]; then
+                      echo "::warning::AUTOFIX_TOKEN unset, branch untouched."
+                      echo "skip=1" >> "$GITHUB_OUTPUT"
+                  fi
+
+            # v7.0.1
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+              if: steps.token.outputs.skip != '1'
+              with:
+                  ref: ${{ github.event.pull_request.head.ref }}
+                  token: ${{ secrets.AUTOFIX_TOKEN }}
+
+            # v7.2.0
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+              if: steps.token.outputs.skip != '1'
+              with:
+                  node-version: 24
+
+            - name: Install, migrate and format
+              if: steps.token.outputs.skip != '1'
+              run: |
+                  npm ci --no-audit --no-fund \
+                      || npm install --no-audit --no-fund
+                  npx --no-install biome migrate --write
+                  npx --no-install biome check --write .
+
+            - name: Commit the fix back to the branch
+              if: steps.token.outputs.skip != '1'
+              run: |
+                  if [ -z "$(git status --porcelain)" ]; then
+                      echo "Nothing to fix."
+                      exit 0
+                  fi
+                  VERSION="$(npx --no-install biome --version)"
+                  VERSION="${VERSION#Version: }"
+                  git config user.name "dependabot autofix"
+                  EMAIL=41898282+github-actions[bot]@users.noreply.github.com
+                  git config user.email "$EMAIL"
+                  git add -A
+                  git commit -m "chore: migrate the Biome config for $VERSION"
+                  git push
