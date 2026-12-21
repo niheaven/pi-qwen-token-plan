@@ -2,15 +2,20 @@ name: Dependabot autofix
 
 # A dependency bump can change a formatter or a tool's config schema, and the
 # bump itself cannot know about that. This runs the Biome migration and the
-# formatter on the PR branch and commits the result, so CI sees a branch that
-# already passes.
+# formatter on the dependabot branch and commits the result, so the PR's CI
+# sees a branch that already passes.
+#
+# It triggers on `pull_request`, not `pull_request_target`: the latter is
+# blocked by default in public repositories and checking a PR head out under it
+# is the pwn-request shape. A `pull_request` workflow from Dependabot gets
+# Dependabot secrets, so the AUTOFIX_TOKEN below still resolves.
 #
 # The push needs a token of its own: pushes made with GITHUB_TOKEN do not start
 # workflows, so the PR's CI would never re-run. Add a fine-grained PAT with
 # contents: write as the Dependabot secret AUTOFIX_TOKEN.
 
 on:
-    pull_request_target:
+    pull_request:
         types: [opened, synchronize, reopened]
 
 permissions:
@@ -36,7 +41,7 @@ jobs:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
               if: steps.token.outputs.skip != '1'
               with:
-                  ref: ${{ github.event.pull_request.head.ref }}
+                  ref: ${{ github.head_ref }}
                   token: ${{ secrets.AUTOFIX_TOKEN }}
 
             # v7.2.0
